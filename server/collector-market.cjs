@@ -1,6 +1,7 @@
 'use strict';
 const crypto = require('node:crypto');
 const sharp = require('sharp');
+const {validateListingCondition}=require('../src/domain.js');
 const { createMediaStore } = require('./media.cjs');
 const catalogue = require('../src/portfolio-model.js').create({state:{}});
 const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
@@ -94,16 +95,17 @@ async function dispatch({actor,action,data,run,vision}) {
     });
   }
   if(action==='publish'&&actor.kind==='collector'){
-    requireFields(data,['id','piece','catalogueId','year','set','condition','polishing','photo','asking','contact','audience']);
+    requireFields(data,['id','piece','catalogueId','year','set','condition','polishing','wearHistory','visibleWear','conditionConfirmed','photo','asking','contact','audience']);
     const w=catalogue.find(data.catalogueId);
     if(!w||typeof data.piece!=='string'||!/^pc-[1-9][0-9]{0,8}@[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9:.]{12}Z$/.test(data.piece)||
       !Number.isInteger(data.year)||data.year<1900||data.year>new Date().getUTCFullYear()||
       !['full','papers','watch'].includes(data.set)||!['Unworn','Excellent','Very good','Good'].includes(data.condition)||
       !['unknown','polished','unpolished'].includes(data.polishing)||!['collectors','dealers','both'].includes(data.audience)) throw problem(400,'Check the watch details and audience.');
-    if(data.condition==='Unworn'&&data.polishing!=='unpolished')throw problem(400,'An unworn listing requires a declaration of no later polishing.');
+    const declarations=validateListingCondition({...data,box:data.set==='full',papers:data.set!=='watch'},new Date().getUTCFullYear());
+    if(!declarations.valid)throw problem(400,declarations.errors[0].message);
     const terms={id:id(data.id),piece:data.piece,audience:data.audience,asking:price(data.asking),contact:email(data.contact)};
     const watch={brand:w.brand,model:w.model,reference:w.reference,year:data.year,set:data.set,condition:data.condition,
-      polishing:data.polishing,photo:await thumbnail(data.photo)};
+      polishing:data.polishing,wearHistory:data.wearHistory,visibleWear:data.visibleWear,photo:await thumbnail(data.photo)};
     return rpc(action,{...terms,watch});
   }
   if(action==='bid'){

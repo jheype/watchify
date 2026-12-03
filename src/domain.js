@@ -59,7 +59,7 @@
   }
 
   /** Seller declarations, not a physical inspection or an authenticity result. */
-  function validateListingCondition(input) {
+  function validateListingCondition(input, latestYear = DEMO_YEAR + 1) {
     const s = input && typeof input === 'object' ? input : {};
     const errors = [];
     const add = (field, message) => errors.push(Object.freeze({ field, message }));
@@ -74,7 +74,7 @@
     if (['Excellent', 'Very good'].includes(s.condition) && s.visibleWear === 'visible') {
       add('condition', 'Visible wear is not consistent with this grade. Choose Good, or correct the wear declaration.');
     }
-    if (!Number.isInteger(s.year) || s.year < 1900 || s.year > DEMO_YEAR + 1) add('year', 'Enter a year between 1900 and ' + (DEMO_YEAR + 1) + '.');
+    if (!Number.isInteger(s.year) || s.year < 1900 || s.year > latestYear) add('year', 'Enter a year between 1900 and ' + latestYear + '.');
     if (typeof s.box !== 'boolean' || typeof s.papers !== 'boolean') add('accessories', 'Declare whether the original box and papers are included.');
     if (s.conditionConfirmed !== true) add('conditionConfirmed', 'Confirm that the condition, wear and polishing declarations are accurate.');
     return Object.freeze({ valid: errors.length === 0, errors: Object.freeze(errors), unwornEligible });

@@ -241,7 +241,7 @@ function createApplication({ origin, root = path.resolve(__dirname, '..'), auth,
       }
       if (!['GET','HEAD'].includes(req.method)) throw new HttpError('METHOD_NOT_ALLOWED','This method is not supported.',405);
       const pathname = route === '/' ? '/index.html' : route;
-      if (!/^\/(index\.html|src\/[a-z0-9.-]+\.(js|css)|assets\/[a-z0-9.-]+\.(webp|svg|png))$/.test(pathname)) throw new HttpError('NOT_FOUND','Not found.',404);
+      if (!/^\/(index\.html|src\/vendor\/pdf-lib\.min\.js|src\/[a-z0-9.-]+\.(js|css)|assets\/[a-z0-9.-]+\.(webp|svg|png))$/.test(pathname)) throw new HttpError('NOT_FOUND','Not found.',404);
       let data;
       try { data = await fs.readFile(path.join(root,pathname)); } catch { throw new HttpError('NOT_FOUND','Not found.',404); }
       res.writeHead(200,{'Content-Type':types[path.extname(pathname)]}); res.end(req.method === 'HEAD' ? undefined : data);

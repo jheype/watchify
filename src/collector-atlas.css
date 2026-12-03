@@ -85,3 +85,8 @@
   .pf-app .pf-detail-layout .pf-detail-chart {grid-row:5;}
   .pf-app .pf-detail-layout .co-publish {order:6;}
 }
+.co-open-photo {width:100%;padding:0;border:0;background:#dedbd3;cursor:zoom-in;}
+.co-open-photo img,.co-inspect-photo {display:block;width:100%;height:auto;aspect-ratio:4/3;object-fit:contain;background:#dedbd3;}
+.co-inspect-photo {max-height:45dvh;}
+.co-confirm {display:flex!important;align-items:center;gap:9px;}
+.co-confirm input[type=checkbox] {width:18px;height:18px;flex:0 0 auto;}

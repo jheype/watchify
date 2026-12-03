@@ -287,9 +287,9 @@
       toastTimer=setTimeout(()=>el.classList.remove('show'),4000);
     }
     function modal(title,body) {
-      assertActive();modalFocus=document.activeElement;
+      assertActive();if(!$('#modal').open)modalFocus=document.activeElement;
       const el=$('#modal');el.innerHTML=`<div class="pf-modal-heading"><h2 id="modal-title">${esc(title)}</h2><button class="pf-icon-button" type="button" data-pf-action="close-modal" aria-label="Close dialog">${icon('close')}</button></div><div class="pf-modal-body">${body}</div>`;
-      el.showModal();el.querySelector('input,select,button')?.focus();
+      if(!el.open)el.showModal();el.querySelector('input,select,button')?.focus();
     }
     function closeModal(){const el=$('#modal');if(el.open)el.close();modalFocus?.isConnected&&modalFocus.focus({preventScroll:true});}
     function dataInfo() {

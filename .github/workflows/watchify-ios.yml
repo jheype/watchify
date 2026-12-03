@@ -8,6 +8,11 @@ on:
       - "src/**"
       - "assets/**"
       - "index.html"
+      - "api/**"
+      - "server/**"
+      - "supabase/migrations/**"
+      - "package*.json"
+      - "tests/collector-market.test.cjs"
       - ".github/workflows/watchify-ios.yml"
   pull_request:
     paths:
@@ -15,6 +20,11 @@ on:
       - "src/**"
       - "assets/**"
       - "index.html"
+      - "api/**"
+      - "server/**"
+      - "supabase/migrations/**"
+      - "package*.json"
+      - "tests/collector-market.test.cjs"
       - ".github/workflows/watchify-ios.yml"
   workflow_dispatch:
 
@@ -62,9 +72,15 @@ jobs:
           print("Testing on " + device["name"] + " / " + runtime)
           PY
 
-      - name: Build and run native policy tests
+      - name: Build and run native tests with the local offers service
         run: |
-          xcodebuild test \
+          npm ci --no-audit --no-fund
+          node --test tests/collector-market.test.cjs
+          npm start > "$RUNNER_TEMP/watchify-service.log" 2>&1 &
+          service=$!
+          trap 'kill "$service" 2>/dev/null || true' EXIT
+          curl --silent --show-error --fail --retry 12 --retry-connrefused --retry-delay 1 http://127.0.0.1:3000/api/session > /dev/null
+          TEST_RUNNER_WATCHIFY_REQUIRE_TEST_SERVER=1 xcodebuild test \
             -project ios/Watchify/Watchify.xcodeproj \
             -scheme Watchify \
             -configuration Debug \

@@ -96,11 +96,14 @@
     date(a.date);
     if (!['Excellent','Very good','Good','unknown'].includes(a.grade) || !['none','minor','visible','unknown'].includes(a.wear)
       || typeof a.usable !== 'boolean' || !['possible','not_determinable'].includes(a.polishing)) fail('PORTFOLIO_CONDITION','Invalid photo assessment.');
-    list(a.issues,10); a.issues.forEach(issue=>text(issue,400,'image quality'));
+    const description=(value,max)=>{
+      if(typeof value!=='string'||!value.trim()||value.length>max||/[\u0000-\u0008\u000b\u000c\u000e-\u001f]/.test(value)) fail('PORTFOLIO_CONDITION','Invalid assessment description.');
+    };
+    list(a.issues,10); a.issues.forEach(issue=>description(issue,400));
     list(a.observations,20);
     for (const observation of a.observations) {
       object(observation,['component','finding','severity']);
-      text(observation.component,30,'component'); text(observation.finding,700,'observation');
+      text(observation.component,30,'component'); description(observation.finding,700);
       if (!['none','minor','moderate','heavy','unknown'].includes(observation.severity)) fail('PORTFOLIO_CONDITION','Invalid wear observation.');
     }
   }

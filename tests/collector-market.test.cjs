@@ -15,7 +15,7 @@ const seller=localActor(localToken()),buyer=localActor(localToken()),outsider=lo
 const dealer={kind:'dealer',id:randomUUID(),label:'Test Dealer'};
 const jpg=async()=>'data:image/jpeg;base64,'+(await sharp({create:{width:70,height:80,channels:3,background:'#65645e'}}).jpeg().toBuffer()).toString('base64');
 function listing(photo,audience) {return {id:randomUUID(),piece:'pc-1@2026-11-20T12:00:00.000Z',catalogueId:'santos',year:2018,set:'full',
-  condition:'Good',polishing:'unknown',photo,asking:610000,contact:'seller@example.test',audience};}
+  condition:'Good',polishing:'unknown',wearHistory:'unknown',visibleWear:'minor',conditionConfirmed:true,photo,asking:610000,contact:'seller@example.test',audience};}
 const proposal=(lot,amount)=>({listing:lot.id,id:randomUUID(),amount,contact:'buyer@example.test'});
 
 test('one opt-in piece, two markets and competing decisions survive restart without exposing private contact data',async()=>{
@@ -25,6 +25,7 @@ test('one opt-in piece, two markets and competing decisions survive restart with
   try {
     const lot=listing(await jpg(),'both');
     await assert.rejects(run(seller,'publish',{...lot,serial:'private'}));
+    await assert.rejects(run(seller,'publish',{...lot,condition:'Unworn',polishing:'unpolished',wearHistory:'worn'}),{status:400});
     await run(seller,'publish',lot);await run(seller,'publish',lot);
     await assert.rejects(run(seller,'publish',{...lot,id:randomUUID()}),{status:409});
     assert.equal((await run(seller,'browse')).items.length,0);

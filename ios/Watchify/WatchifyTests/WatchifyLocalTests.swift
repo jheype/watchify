@@ -7,6 +7,26 @@ import XCTest
 final class WatchifyLocalTests: XCTestCase {
     private let sample = #"{"version":1,"currency":"GBP","nickname":"Collector","portfolio":{}}"#
 
+    func testSimulatorCanReadTheLocalOfferBook() async throws {
+        // Collection-only tests can also run on a Mac without the optional service.
+        let root = URL(string: "http://127.0.0.1:3000/api/session")!
+        do {
+            let (_, reply) = try await URLSession.shared.data(from: root)
+            guard (reply as? HTTPURLResponse)?.statusCode == 200 else { throw URLError(.badServerResponse) }
+        } catch {
+            if ProcessInfo.processInfo.environment["WATCHIFY_REQUIRE_TEST_SERVER"] == "1" { throw error }
+            throw XCTSkip("Start the local Watchify service to exercise the simulator connection.")
+        }
+        let body = Data(#"{"action":"browse","data":{}}"#.utf8)
+        let folder = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let key = try await WatchifyLocalWorkspace(directory: folder).collectorCredential()
+        let data = try await WatchifyLocalService.send(body: body, credential: key)
+        let result = try XCTUnwrap(JSONSerialization.jsonObject(with: data) as? [String: Any])
+        XCTAssertNotNil(result["items"] as? [Any])
+        XCTAssertNil(result["error"])
+    }
+
     func testCollectorIdentityIsPrivateToEachLocalWorkspaceAndSurvivesReopening() async throws {
         let folder = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         defer { try? FileManager.default.removeItem(at: folder) }

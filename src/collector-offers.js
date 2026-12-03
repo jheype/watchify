@@ -65,7 +65,7 @@
     }
     function card(lot){
       const w=lot.watch;
-      return `<article class="pf-panel co-listing"><div class="co-identity"><img src="${esc(w.photo)}" alt="${esc(w.brand+' '+w.model)}" width="110" height="120">
+      return `<article class="pf-panel co-listing"><div class="co-identity"><button type="button" class="co-open-photo" data-offer-action="inspect" data-listing="${esc(lot.id)}" aria-label="View ${esc(w.brand+' '+w.model)}"><img src="${esc(w.photo)}" alt="" width="360" height="270"></button>
         <div><p class="pf-micro">${esc(w.brand)}</p><h2>${esc(w.model)}</h2><p>${esc(w.reference)} · ${esc(w.year)}</p>
         <strong>${esc(pounds(lot.asking))}</strong> asking</div></div>
         <p>${esc(w.condition)} · ${esc(({full:'Full set',papers:'Papers only',watch:'Watch only'})[w.set])} · ${esc(finish[w.polishing])}</p>
@@ -98,6 +98,9 @@
     }
     function leave(){if(feed){++generation;feed='';items=[];next=null;error='';busy=false;}}
     const contactField='<label>Contact email<input name="contact" type="email" autocomplete="email" maxlength="254" required></label><small>Shared with the other party only when an offer is accepted.</small>';
+    const declarations='<label>Wear history<select name="wearHistory" required><option value="">Choose a history</option><option value="unknown">Unknown</option><option value="worn">Previously worn</option><option value="unworn">Never worn</option></select></label>'+
+      '<label>Visible wear<select name="visibleWear" required><option value="">Choose visible wear</option><option value="none">No visible marks</option><option value="minor">Minor marks</option><option value="visible">Noticeable wear</option></select></label>'+
+      '<label class="co-confirm"><input type="checkbox" name="confirmed" required> I confirm the photograph, condition and polishing declaration.</label>';
     const amountField=(label,value='')=>`<label>${label} · GBP<input name="amount" type="number" min="0.01" max="10000000" step="0.01" inputmode="decimal" required value="${esc(value)}"></label>`;
     function form(title,intro,fields,submit,operation){
       modal(title,`<form id="co-action-form" class="pf-modal-form"><p>${intro}</p>${fields}<p class="pf-form-error" id="co-error" role="alert"></p>
@@ -117,13 +120,23 @@
           const id=crypto.randomUUID(),w=model.find(entry.catalogueId);
           form('List for offers',`Publish the selected photo, ${esc(w.brand+' '+w.model+' '+w.reference)}, year, set, declared condition and polishing history. Check the photo for visible serials or documents.`,
             '<label>Who can bid?<select name="audience" required><option value="">Choose audience</option><option value="dealers">Talia dealers</option><option value="collectors">Watchify collectors</option><option value="both">Collectors and Talia dealers</option></select></label>'+
-            amountField('Asking price')+contactField,'Publish listing',async values=>{
+            amountField('Asking price')+declarations+contactField,'Publish listing',async values=>{
               await request('publish',{id,piece:entry.id+'@'+entry.addedAt,catalogueId:entry.catalogueId,year:entry.year,set:entry.set,condition:entry.condition,
-                polishing:entry.polishing||'unknown',photo:entry.image,asking:values.amount,contact:values.contact,audience:values.audience});
+                polishing:entry.polishing||'unknown',wearHistory:values.wearHistory,visibleWear:values.visibleWear,conditionConfirmed:values.confirmed==='on',photo:entry.image,asking:values.amount,contact:values.contact,audience:values.audience});
               return ['buy/mine','Listing published.'];
             });return;
         }
         if(!lot)return;
+        if(action==='inspect'){
+          const w=lot.watch;
+          modal(w.brand+' '+w.model,`<img class="co-inspect-photo" src="${esc(w.photo)}" alt="${esc(w.brand+' '+w.model)}"><dl class="pf-dl">${[
+            ['Asking price',pounds(lot.asking)],['Reference',w.reference],['Year',w.year],['Condition',w.condition],
+            ['Set',({full:'Full set',papers:'Papers only',watch:'Watch only'})[w.set]],['Polishing',finish[w.polishing]],
+            ['Wear history',({unworn:'Never worn',worn:'Previously worn',unknown:'Unknown'})[w.wearHistory]||'Unknown'],['Visible wear',w.visibleWear||'Unknown']
+          ].map(([label,value])=>`<div><dt>${esc(label)}</dt><dd>${esc(value)}</dd></div>`).join('')}</dl>
+            ${!lot.owned&&!lot.offers.length&&lot.status==='open'?button('Make an offer','bid',`data-listing="${esc(lot.id)}"`,true):''}`);
+          return;
+        }
         if(action==='bid'){
           const id=crypto.randomUUID();
           form('Make an offer',`${esc(lot.watch.brand+' '+lot.watch.model)} · Asking ${esc(pounds(lot.asking))}.`,amountField('Your offer',lot.asking/100)+contactField,'Send offer',async v=>{

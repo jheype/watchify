@@ -160,7 +160,9 @@
             alwaysOutOfDate = 1;
             buildActionMask = 2147483647;
             files = ();
-            inputPaths = ("$(SRCROOT)/bundle-local.py", "$(SRCROOT)/Local", "$(SRCROOT)/../../index.html", "$(SRCROOT)/../../src", "$(SRCROOT)/../../assets");
+            inputPaths = ("$(SRCROOT)/bundle-local.py", "$(SRCROOT)/Local/WatchifyLocalOutputs.xcfilelist");
+            inputFileListPaths = ("$(SRCROOT)/Local/WatchifyLocalInputs.xcfilelist");
+            outputFileListPaths = ("$(SRCROOT)/Local/WatchifyLocalOutputs.xcfilelist");
             name = "Bundle local collector";
             outputPaths = ("$(TARGET_BUILD_DIR)/$(UNLOCALIZED_RESOURCES_FOLDER_PATH)/WatchifyLocal");
             runOnlyForDeploymentPostprocessing = 0;

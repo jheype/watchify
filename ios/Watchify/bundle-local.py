@@ -47,8 +47,10 @@ def bundle(destination):
         target = destination / rel
         target.parent.mkdir(parents=True, exist_ok=True)
         shutil.copyfile(source, target)
-    for asset in (ROOT / "assets").glob("*.webp"):
-        shutil.copyfile(asset, destination / "assets" / asset.name)
+    for entry in (LOCAL / "WatchifyLocalOutputs.xcfilelist").read_text().splitlines():
+        rel = entry.partition("/WatchifyLocal/")[2]
+        if rel.startswith("assets/") and rel.endswith(".webp"):
+            shutil.copyfile(ROOT / rel, destination / rel)
     shutil.copyfile(ROOT / "src/vendor/LICENSE-pdf-lib.md", destination / "src/vendor/LICENSE-pdf-lib.md")
     (destination / "index.html").write_text(html)
 

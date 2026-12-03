@@ -1,0 +1,147 @@
+/* The collector's watch box. The dial photograph is included in the offline app. */
+.dial-home { --paper: #f7f5ee; --ink: #182923; --field: #eae7dd; --accent: #a03c23; }
+.dial-cover { position: relative; isolation: isolate; overflow: hidden; background: #152b25; color: #faf7eb; }
+.dial-cover-photo { position: absolute; z-index: -1; inset: 0 0 0 18%; background: var(--pf-cover-image, url("../assets/hero-rolex.webp")) 54% 48% / cover no-repeat; }
+.dial-cover-photo::after { content: ""; position: absolute; inset: 0; background: linear-gradient(90deg,#152b25 0%,rgba(21,43,37,.90) 18%,rgba(21,43,37,.30) 57%,rgba(9,20,17,.06)),linear-gradient(0deg,rgba(8,19,15,.6),transparent 44%); }
+.dial-cover-body { position: relative; padding: 22px 24px 18px; }
+.dial-cover-body h1 { font: 500 17px/1.25 var(--pf-sans); letter-spacing: -.025em; color: #f7f4e8; }
+.dial-value-label { margin: 24px 0 3px; font-size: 12px; color: #d8dfd4; }
+.dial-home .pf-ledger-value { color: #fff9e8; font: 400 clamp(46px,13vw,76px)/1.05 ui-serif,Georgia,serif; letter-spacing: -.065em; font-variant-numeric: lining-nums; }
+.dial-return, .dial-caption, .dial-caption button, .dial-section-title, .dial-section-title h2 { display: flex; align-items: center; }
+.dial-return { min-height: 44px; gap: 9px; width: fit-content; padding: 0; color: #e5e8df; font-size: 12px; }
+.dial-return .pf-change { padding: 1px 5px; border: 1px solid currentColor; border-radius: 2px; font: 600 11px/1.6 var(--pf-sans); background: transparent; }
+.dial-return .pf-positive { color: #c2e4bf; }.dial-return .pf-negative { color: #ffd1b7; }.dial-return .pf-neutral { color: #e0e2d9; }
+.dial-return .icon { width: 14px; height: 14px; }
+.dial-caption { justify-content: space-between; gap: 10px; border-top: 1px solid #fff3; padding: 0 24px; background: #11271fd9; color: #dce4d8; font-size: 11px; line-height: 1.4; }
+.dial-caption b { margin-left: 5px; color: #fff9ea; font-weight: 600; }
+.dial-caption button { min-height: 42px; flex-shrink: 0; gap: 5px; padding: 2px 0; font-size: 11px; color: inherit; }.dial-caption .icon { width: 13px; height: 13px; }
+.dial-box, .dial-history { margin: 24px 0 0; }.dial-history { scroll-margin-block: 18px; }
+.dial-section-title { justify-content: space-between; gap: 10px; margin-bottom: 10px; }
+.dial-section-title h2 { flex-wrap: wrap; gap: 7px; font: 650 25px/1.15 var(--pf-sans); letter-spacing: -.055em; }
+.dial-section-title h2 span { align-self: flex-start; color: var(--pf-muted); font: 500 12px/1.4 ui-monospace,monospace; letter-spacing: 0; }
+.dial-pieces { list-style: none; padding: 0; margin: 14px 0 0; }.dial-pieces li { min-width: 0; }
+.dial-grid { display: grid; grid-template-columns: repeat(auto-fill,minmax(min(155px,46%),1fr)); gap: 22px 12px; }
+.dial-grid .pf-piece { display: block; height: 100%; padding: 0; border: 0; border-radius: 0; background: none; text-decoration: none; }
+.dial-grid .pf-piece-photo { display: block; position: relative; border-radius: 3px; height: auto; aspect-ratio: 1.09; background: #e8e7df; }
+.dial-grid li:nth-child(3n+2) .pf-piece-photo { background: #e4e8e2; }
+.dial-grid li:nth-child(3n) .pf-piece-photo { background: #eadfd3; }
+.dial-grid .pf-piece-photo img { object-fit: contain; padding: 8px; }
+.dial-grid .pf-piece-name { padding: 10px 0 0; gap: 2px; }
+.dial-grid .pf-piece-name small,.co-ident-text .pf-micro { color: var(--pf-muted); font: 600 10px/1.5 var(--pf-sans); text-transform: uppercase; letter-spacing: .09em; }
+.dial-grid .pf-piece-name strong { color: var(--pf-ink); font: 550 18px/1.13 var(--pf-sans); letter-spacing: -.044em; }
+.dial-grid .pf-piece-name > span { color: var(--pf-muted); font: 11px/1.55 ui-monospace,"SFMono-Regular",monospace; }
+.dial-grid .pf-piece-price { flex-direction: row; justify-content: space-between; flex-wrap: wrap; align-items: baseline; gap: 2px 7px; margin-top: 8px; padding-top: 6px; border-top: 1px solid var(--pf-line); }
+.dial-grid .pf-piece-price > strong { font-size: 15px; font-weight: 650; }
+.dial-grid .pf-piece-price .pf-change { font-size: 11px; }
+.box-year { position: absolute; top: 7px; left: 7px; color: #39423b; background: #faf8f0eb; padding: 2px 4px; border-radius: 2px; font: 500 10px/1.3 ui-monospace,monospace; }
+.dial-list .box-year { display: none; }.dial-list li + li { border-top: 1px solid var(--pf-line); }
+.co-open-photo { position: relative; overflow: hidden; }
+.preview-editorial .preview-wordmark { position: relative; z-index: 1; align-items: center; gap: 8px; margin: 0; font: 650 32px/1 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif; letter-spacing: -.065em; }
+.preview-wordmark svg { width: 28px; height: 28px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: square; }
+.preview-gate .preview-editorial-photo { margin: 18px 0 0; border: 0; }
+.preview-gate .preview-editorial-photo img { height: clamp(220px,35vw,410px); }
+
+@media (max-width: 760px), (max-height: 520px) and (pointer: coarse) {
+  :root {
+    color-scheme: light;
+    --pf-bg: #f7f5ee; --pf-panel: #fcfbf7; --pf-raised: #eae7dd;
+    --pf-line: #d1d1c4; --pf-line-soft: #dfe0d4; --pf-ink: #182923; --pf-text: var(--pf-ink);
+    --pf-muted: #535e55; --pf-subtle: #616b60; --pf-gold: #8e3923; --pf-gold-soft: #f4e7da;
+    --pf-green: #28624b; --pf-red: #9c382c; --pf-sans: -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;
+    --pf-serif: ui-serif,Georgia,"Times New Roman",serif;
+  }
+  html,body { background: var(--pf-bg); }
+  body.pf-app #main { --gutter: max(18px,env(safe-area-inset-left)); margin: 0; padding: 17px max(18px,env(safe-area-inset-right)) calc(88px + env(safe-area-inset-bottom)) var(--gutter); }
+  .pf-crumb,.pf-sidebar,.pf-data-badge { display: none; }
+  .pf-topbar { display: flex; justify-content: space-between; height: 56px; padding-inline: max(18px, env(safe-area-inset-left)) max(16px, env(safe-area-inset-right)); color: var(--pf-ink); border: 0; background: var(--pf-bg); }
+  .pf-mobile-brand { display: inline-flex; align-items: center; gap: 7px; font: 650 24px/1 var(--pf-sans); letter-spacing: -.065em; }
+  .pf-mobile-brand .pf-brand-symbol { width: 29px; height: 28px; color: #813a24; }
+  .pf-mobile-brand .pf-brand-symbol .icon { width: 100%; height: 100%; stroke-width: 2.1; stroke-linejoin: miter; }
+  .pf-top-tools { gap: 2px; }.pf-top-tools .pf-notification-link { display: inline-flex; border: 0; height: 44px; width: 44px; background: transparent; color: var(--pf-ink); }
+  .pf-notification-count { background: #ad4a30; border-color: var(--pf-bg); }.pf-top-tools .pf-avatar { background: #e7e8dc; color: #2b4537; border: 1px solid #ccd0c2; border-radius: 50%; width: 35px; height: 35px; min-width: 35px; margin-inline-start: 3px; font-size: 13px; position: relative; }
+  .pf-top-tools .pf-avatar::before { content: ""; position: absolute; inset: -5px; }
+  .pf-top-tools .pf-currency { width: auto; padding-left: 3px; color: var(--pf-muted); border: 0; background-color: transparent; font-size: 13px; }
+  .pf-mobile-nav { display: grid; grid-template-columns: repeat(5,minmax(0,1fr)); gap: 0; padding: 3px max(9px,env(safe-area-inset-right)) max(5px,env(safe-area-inset-bottom)) max(9px,env(safe-area-inset-left)); border-top: 1px solid #d2d4c8; background: #f8f7f0f7; }
+  .pf-mobile-nav a { position: relative; min-height: 51px; gap: 3px; color: #525e54; font-size: 10px; font-weight: 550; }
+  .pf-mobile-nav a[aria-current=page] { color: #883a25; font-weight: 700; }
+  .pf-mobile-nav a[aria-current=page]::before { content: ""; position: absolute; width: 26px; height: 2px; top: -4px; background: #a1462a; }
+  .pf-mobile-nav a.pf-mobile-add .icon { width: 25px; height: 25px; padding: 4px; border-radius: 50%; color: #fff9e9; background: #243e32; }
+  .pf-mobile-nav a[aria-current=page].pf-mobile-add .icon { background: #883a25; }
+  .pf-app .pf-page-heading h1,.pf-app .pf-detail-name { font: 600 clamp(33px,8.9vw,49px)/1.03 var(--pf-sans); letter-spacing: -.063em; color: var(--pf-ink); }
+  .dial-cover { margin: -17px calc(-1 * max(18px,env(safe-area-inset-right))) 0 calc(-1 * var(--gutter)); }
+  .dial-box .pf-view-switch { padding: 0; gap: 0; border: 0; border-radius: 0; background: none; }
+  .dial-box .pf-view-switch button { width: 44px; height: 44px; border-radius: 0; color: var(--pf-muted); }
+  .dial-box .pf-view-switch button[aria-pressed=true] { color: var(--pf-ink); background: transparent; box-shadow: inset 0 -2px var(--pf-ink); }
+  .co-collection-search,.co-filter input,.pf-search,.pf-reference-input,.pf-app .pf-market-filters select { background: #fbfaf5; color: var(--pf-ink); border-color: var(--pf-line); border-radius: 5px; }
+  .co-collection-search { min-height: 40px; padding: 0 10px; margin: 0; }.co-collection-search input { padding: 0; min-height: 40px; outline-offset: -2px; }
+  .pf-app .pf-btn-primary,.pf-app .btn.primary,#modal .pf-btn-primary { background: #243e32; border-color: #243e32; color: #fffaf0; border-radius: 5px; }
+  .pf-btn-outline,.pf-icon-button,.pf-btn-quiet { color: var(--pf-ink); border-color: var(--pf-line); background: transparent; }
+  .pf-app .pf-btn-outline:hover,.pf-app .pf-icon-button:hover { color: var(--pf-ink); background: var(--pf-raised); }
+  .pf-app .pf-pill,.pf-pill-gold,.pf-tag { background: #e9ecdf; border-color: #c8cebc; color: #344b39; border-radius: 3px; }
+  .pf-periods button[aria-pressed=true],.an-page .pf-periods button[aria-pressed=true] { color: #fffaf0; background: #304336; }
+  .pf-chart-grid,.an-chart-grid { stroke: #d0d4c9; }.pf-chart-line,.an-chart-line { stroke: #31634e; }.an-chart-line.an-chart-benchmark { stroke: #9a5b39; }.pf-chart-point { fill: #276348; stroke: var(--pf-bg); }
+  .pf-app .pf-chart-axis,.an-page .an-chart-axis { fill: var(--pf-muted); }
+  .pf-chart-history,.an-data-table,.an-method-details,.pf-chart-caption { color: var(--pf-muted); }.pf-app .pf-panel { box-shadow: none; }
+  .pf-app .pf-detail-layout { gap: 13px; }.pf-app .pf-detail-layout .pf-detail-image { grid-row: 2; width: 100%; aspect-ratio: 1.65; height: auto; max-height: 340px; padding: 7px; background: #e9e7de; border: 0; border-radius: 3px; }
+  .pf-app .pf-detail-layout .pf-detail-identity { grid-row: 1; }.pf-app .pf-detail-layout .pf-detail-price-header { grid-row: 3; padding: 5px 0 0; border: 0; }
+  .pf-app .pf-detail-layout .pf-detail-actions { grid-row: 4; }.pf-app .pf-detail-watch-brand { color: var(--pf-gold); font-size: 11px; font-weight: 650; text-transform: uppercase; letter-spacing: .1em; }
+  .pf-detail-price { color: var(--pf-ink); font-size: 38px; }.pf-detail-image img { mix-blend-mode: multiply; }
+  .pf-photo-zoom { width: 34px; height: 34px; right: 10px; bottom: 10px; }.pf-photo-zoom .icon { width: 16px; height: 16px; }
+  .pf-detail-image-label { display: block; position: absolute; top: 9px; left: 10px; color: #38443b; background: #faf9f0ed; padding: 3px 6px; font: 500 10px/1.4 var(--pf-sans); letter-spacing: 0; text-transform: none; }
+  .pf-detail-actions>.pf-btn { min-height: 46px; font-size: 14px; }.pf-app .pf-detail-chart { padding: 16px 0; background: none; border: 0; border-block: 1px solid var(--pf-line); border-radius: 0; }
+  .pf-app .co-publish { padding: 18px; background: #e6ecdf; border: 0; border-radius: 4px; }
+  .co-photo-step { border: 0; padding: 0 0 14px; }.co-photo-step>.pf-field-label { display: flex; align-items: baseline; justify-content: space-between; font-weight: 600; }
+  .co-photo-step>.pf-field-label small { color: var(--pf-muted); font-weight: 400; }
+  .co-photo-step .pf-upload-zone { display: grid; align-content: center; justify-items: start; text-align: left; gap: 5px; min-height: 150px; padding: 18px 20px; color: #fff8eb; background: #233d31; border: 0; border-radius: 5px; }
+  .pf-upload-zone .icon { padding: 0; width: 28px; height: 28px; color: #f5d5b2; margin: 0 0 5px; }
+  .pf-upload-zone span { font-size: 19px; font-weight: 600; color: #fff8eb; }.pf-upload-zone small { color: #e2e7db; font-size: 12px; max-width: 30ch; }
+  .pf-upload-preview { position: relative; display: grid; grid-template-columns: 1fr auto; align-items: center; gap: 8px; padding: 0 10px 0 0; overflow: hidden; border: 1px solid var(--pf-line); background: var(--pf-panel); }
+  .pf-upload-preview img { grid-column: 1/-1; width: calc(100% + 10px); max-width: none; height: 180px; object-fit: contain; background: #e4e6db; }.pf-upload-preview span { padding-left: 10px; }
+  .co-photo-controls .co-review { border-left-color: #41654b; background: #e7ecdf; }.pf-app .pf-form-step { padding: 15px 0; margin: 0; border-top: 1px solid var(--pf-line); }
+  .pf-app .pf-choice span,.pf-app input,.pf-app textarea,.pf-app select,#modal input,#modal select { color: var(--pf-ink); background-color: #fcfbf7; border-color: #bfc5b8; }.pf-app .pf-choice input:checked+span { color: #fffaf0; background: #314b3c; border-color: #314b3c; }
+  .pf-app .co-collection-search input,.pf-app .pf-reference-input input,.pf-app .pf-search input { background: transparent; }
+  .pf-app .pf-inline-estimate,.pf-app .pf-pocket-regions,.pf-app .pf-estimate-body,.pf-app .an-allocation-detail,.pf-app .pf-reference-list,.pf-app .pf-ref-result { background: #eef0e6; color: var(--pf-ink); }
+  .pf-app .pf-market-summary { border: 0; }.pf-app .pf-market-summary-card:first-child { padding: 17px; background: #243d31; color: #fcf8e9; border-radius: 4px; }
+  .pf-market-summary-card:first-child :is(span,p) { color: #e2e6db; }.pf-market-summary-card:first-child .pf-change { color: #d4edcf; }
+  .pf-app .pf-market-page>.pf-panel { border: 0; background: none; }.pf-app .pf-market-toolbar,.pf-app .pf-pocket-list { padding-inline: 0; }
+  .pf-app .pf-pocket-row .pf-thumb { width: 49px; height: 58px; border: 0; border-radius: 3px; background: #e6e7df; }.pf-app .pf-watch-cell strong { color: var(--pf-ink); font-weight: 650; }
+  .pf-app .pf-market-page .pf-watch-brand { color: var(--pf-muted); }.pf-app .pf-follow-button { color: var(--pf-muted); border-color: var(--pf-line); background: transparent; }
+  .pf-app .pf-follow-button[aria-pressed=true] { color: #9a3e28; background: #f2e8de; }
+  .pf-pocket-row .pf-watch-cell img { mix-blend-mode: multiply; }.pf-app .pf-tabs,.pf-app .an-tabs,.pf-app .co-tabs { background: none; border-radius: 0; border: 0; border-bottom: 1px solid var(--pf-line); }
+  .pf-app .an-tabs button,.pf-app .co-tabs a { color: var(--pf-muted); background: transparent; }.pf-app .an-tabs button[aria-pressed=true],.pf-app .co-tabs a[aria-current] { color: var(--pf-gold); box-shadow: inset 0 -2px var(--pf-gold); }
+  .pf-app .an-report,.pf-app .pf-digest,.pf-app .pf-rules,.pf-app .pf-purchase-panel,.pf-app .pf-trading-link { background: #edf0e5; color: var(--pf-ink); border-color: var(--pf-line); }
+  .pf-app .an-report p,.pf-app .pf-digest p { color: var(--pf-muted); }.an-legend-market .an-legend-dot { border-color: #9a5b39; }.an-legend-portfolio .an-legend-dot { background: #31634e; }
+  .pf-app .co-tabs { justify-content: flex-start; gap: 22px; }.co-tabs a[aria-current] { border: 0; }.co-tabs a { font-weight: 550; }
+  .co-filter { background: #eceee3; border: 0; border-radius: 4px; padding: 10px 10px 0; gap: 0 8px; }.co-price-filter { padding-bottom: 4px; }.co-price-filter summary { min-height: 40px; }
+  .pf-app .co-listing { border: 0; border-radius: 0; }.co-identity { gap: 9px; }.co-open-photo { border-radius: 3px; }.co-open-photo img { aspect-ratio: 1.06; background: #e7e7df; }
+  .co-ident-text h2 { color: var(--pf-ink); font: 600 20px/1.12 var(--pf-sans); letter-spacing: -.045em; }
+  .co-ident-text p:not(.pf-micro),.co-listing-facts,.co-status { font-size: 11px; line-height: 1.45; }.co-asking { display: block; color: var(--pf-muted); font-size: 11px; }.co-asking strong { color: var(--pf-ink); font-size: 18px; }
+  .co-listing>.pf-btn { min-height: 42px; margin: 6px 0; width: 100%; }.co-listing .co-status { color: #31543e; }
+  .pf-app .pf-region-card,.pf-app .pf-region-card.is-best,.pf-app .pf-modal-note,.pf-app .pf-rule,.pf-app .pf-example-bar { background: #ecede2; border-color: var(--pf-line); color: var(--pf-ink); }
+  .pf-app .pf-alert-icon { background: #e3e9db; color: #355c43; }.pf-app .pf-switch input { background: #d2d7cc; }.pf-app .pf-switch input:checked { background: #456a51; }
+  .pf-app #modal { background: #faf9f2; color: var(--pf-ink); border: 1px solid var(--pf-line); border-radius: 10px; }#modal::backdrop { background: #14261eb3; }
+  .pf-app #toast { color: #faf8e9; background: #263f32; border-color: #50604d; }
+  .preview-gate,.preview-card,.preview-toolbar,.preview-recovery,.preview-lock,.preview-security { --preview-bg:#f7f5ee; --preview-panel:#fcfbf6; --preview-text:#182923; --preview-muted:#535e55; --preview-line:#c9cfc2; --preview-gold:#813a23; color-scheme:light; }
+  .preview-gate { display: block; padding: 0; background: var(--pf-bg); }.preview-gate .preview-shell { display: block; width: 100%; }
+  .preview-gate .preview-editorial { display: flex; position: relative; isolation: isolate; align-items: flex-end; min-height: clamp(126px,27vw,188px); padding: 20px; overflow: hidden; background: #192e26; }
+  .preview-gate .preview-wordmark { color: #fff9e9; font-size: 32px; }.preview-gate .preview-editorial-photo { display: block; position: absolute; z-index: -1; inset: 0 0 0 16%; margin: 0; border: 0; border-radius: 0; }
+  .preview-gate .preview-editorial-photo img { width: 100%; height: 100%; object-fit: cover; object-position: 50% 42%; }.preview-editorial-photo::after { content: ""; position: absolute; inset: 0; background: linear-gradient(90deg,#192e26,transparent 75%); }
+  .preview-gate .preview-card { background: none; border: 0; border-radius: 0; padding: 28px max(20px,env(safe-area-inset-left)) 40px; }
+  .preview-card h1 { font: 620 37px/1.07 var(--pf-sans); letter-spacing: -.06em; margin: 0 0 10px; }.preview-card p { color: var(--preview-muted); margin-bottom: 18px; }.preview-form { gap: 14px; }
+  .preview-form label,.preview-auth-links button,.preview-security a { color: var(--pf-ink); }.preview-form input { background: #fffef8; color: var(--pf-ink); border-color: #bfc6b8; font-size: 16px; }
+  .preview-form input:-webkit-autofill { box-shadow: 0 0 0 1000px #fffef8 inset; }
+  .preview-card .btn.primary,.preview-lock .btn.primary { background: #243e32; color: #fffaf0; border-color: #243e32; }.preview-error { color: #913822!important; }.preview-form .preview-error:empty { display: none; }
+  .preview-toolbar,.preview-security,.preview-recovery { color: var(--pf-ink); background: #ecede3; }.preview-toolbar button,.preview-security a { color: var(--pf-ink); }
+}
+@media (max-width: 355px) {
+  .dial-caption { padding: 3px 15px; }.dial-caption b { display: block; margin: 1px 0 0; }
+  .dial-grid { gap: 14px 9px; }.dial-grid .pf-piece-name strong { font-size: 16px; }
+}
+@media (max-width: 760px), (max-height: 520px) and (pointer: coarse) {
+  .pf-top-tools .pf-avatar { isolation: isolate; width: 44px; min-width: 44px; height: 44px; margin: 0; background: transparent; border: 0; }
+  .pf-top-tools .pf-avatar::before { z-index: -1; inset: 5px; border-radius: 50%; border: 1px solid #ccd0c2; background: #e7e8dc; }
+  .co-filter .co-find:first-child { grid-column: 1; }.co-filter .pf-btn { grid-column: 2; margin: 0; }
+  .co-filter .co-price-filter { grid-column: 1/-1; }.pf-app .pf-upload-zone { grid-template-columns: 1fr; }
+}
+
+#pf-photo-error:empty { display: none; }

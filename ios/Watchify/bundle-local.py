@@ -8,7 +8,7 @@ ROOT = Path(__file__).resolve().parents[2]
 LOCAL = Path(__file__).resolve().parent / "Local"
 SCRIPTS = {
     "interaction", "domain", "portfolio-model", "analytics-model", "native-bridge",
-    "portfolio-views", "analytics-views", "vendor/pdf-lib.min", "valuation-report", "portfolio",
+    "collector-offers", "portfolio-views", "analytics-views", "vendor/pdf-lib.min", "valuation-report", "portfolio",
 }
 
 

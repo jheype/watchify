@@ -25,7 +25,23 @@ const auth = preview ? {
 } : createChatGPTAuth({configDir:path.join(os.homedir(),'.config','watchify'),redirectUri:`${origin}/auth/callback`});
 const vision = createVisionClient({auth,apiKey:process.env.OPENAI_API_KEY,model:process.env.OPENAI_VISION_MODEL || 'gpt-6-astra'});
 const pricing = process.env.TALIA_PARTNER_API_KEY ? createTaliaClient({apiKey:process.env.TALIA_PARTNER_API_KEY}) : null;
-const app = createApplication({origin,auth,vision,pricing,preview,baseline:process.env.WATCHIFY_PRICE_BASELINE || 'unspecified'});
-app.server.listen(port,host,()=>{ console.log(`Watchify ${version}: ${origin}`); console.log('Keep this local server running while testing.'); });
+const market = preview ? null : require('./local-market.cjs').createLocalMarket(path.join(os.homedir(),'.config','watchify','offers-db'));
+const app = createApplication({origin,auth,vision,pricing,preview,market,dealerToken:process.env.WATCHIFY_DEALER_TOKEN,baseline:process.env.WATCHIFY_PRICE_BASELINE || 'unspecified'});
+let phone;
+app.server.listen(port,host,()=>{
+  console.log(`Watchify ${version}: ${origin}`);
+  if (args.includes('--iphone')) {
+    if (preview) throw new Error('iPhone pairing requires the local Watchify service.');
+    const {createIphoneBridge,lanAddress} = require('./iphone-bridge.cjs');
+    const address = lanAddress(args.includes('--lan-address') ? value('--lan-address') : null);
+    phone = createIphoneBridge({address,localPort:port});
+    phone.server.on('error',error=>{console.error(error.message);app.close();process.exitCode=1;});
+    phone.server.listen(0,address,()=>{
+      console.log('On the same Wi-Fi, open Watchify Local → Settings → Connect Mac. Paste this temporary pairing code:');
+      console.log(phone.pairingCode());
+    });
+  }
+  console.log('Keep this local server running while testing.');
+});
 app.server.on('error',()=>{console.error('Watchify could not start. Check that the local port is available.');process.exitCode=1;});
-for (const signal of ['SIGINT','SIGTERM']) process.once(signal,()=>app.close());
+for (const signal of ['SIGINT','SIGTERM']) process.once(signal,()=>{phone?.server.close();app.close();});

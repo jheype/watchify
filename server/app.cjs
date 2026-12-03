@@ -7,6 +7,7 @@ const { checkDeclarations, buildIndication } = require('./valuation.cjs');
 const { createMediaStore, MAX_INPUT_BYTES } = require('./media.cjs');
 const { identityDiagnostic } = require('./chatgpt-auth.cjs');
 const { visionDiagnostic } = require('./vision.cjs');
+const collector = require('./collector-market.cjs');
 const SESSION_TTL = 30 * 60000;
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 class HttpError extends Error {
@@ -38,7 +39,7 @@ async function readBody(req, limit, json = false) {
 }
 
 function createApplication({ origin, root = path.resolve(__dirname, '..'), auth, vision, pricing = null,
-  media = createMediaStore(), now = Date.now, preview = false, baseline = 'unspecified' } = {}) {
+  market = null, dealerToken = null, media = createMediaStore(), now = Date.now, preview = false, baseline = 'unspecified' } = {}) {
   const canonical = new URL(origin);
   if (canonical.pathname !== '/' || canonical.search || canonical.hash || canonical.username || canonical.password) throw new Error('Invalid application origin');
   if (!preview && (canonical.protocol !== 'http:' || canonical.hostname !== '127.0.0.1')) throw new Error('Live integration requires the loopback origin');
@@ -127,6 +128,17 @@ function createApplication({ origin, root = path.resolve(__dirname, '..'), auth,
       if (url.origin !== canonical.origin) throw new HttpError('INVALID_HOST', 'Invalid request destination.', 403);
       if (req.headers.origin && req.headers.origin !== canonical.origin) throw new HttpError('FORBIDDEN', 'Cross-site requests are not allowed.', 403);
       const route = url.pathname;
+      if (!preview && market && ['/api/collector','/api/dealer-market'].includes(route)) {
+        if (req.method !== 'POST') throw new HttpError('METHOD_NOT_ALLOWED','Use POST.',405);
+        const dealer = route === '/api/dealer-market';
+        const token = /^Bearer (\S+)$/.exec(req.headers.authorization || '')?.[1];
+        const body = await readBody(req, 2200000, true);
+        collector.requireFields(body, dealer ? ['action','data','dealer'] : ['action','data']);
+        const actor = dealer ? collector.dealerActor(token,dealerToken,body.dealer) : collector.localActor(token);
+        rateLimit(globalRate,'collector-requests',240,60000);
+        json(res,200,await collector.dispatch({actor,action:body.action,data:body.data,run:market.run,vision}));
+        return;
+      }
       if (route === '/auth/callback' && req.method === 'GET') {
         if (preview) throw new HttpError('LOCAL_LOGIN_REQUIRED', 'Connect ChatGPT from your locally running Watchify app.', 403);
         const s = session(req,res);
@@ -229,7 +241,7 @@ function createApplication({ origin, root = path.resolve(__dirname, '..'), auth,
       }
       if (!['GET','HEAD'].includes(req.method)) throw new HttpError('METHOD_NOT_ALLOWED','This method is not supported.',405);
       const pathname = route === '/' ? '/index.html' : route;
-      if (!/^\/(index\.html|src\/[a-z0-9.-]+\.(js|css)|assets\/[a-z0-9.-]+\.(webp|svg|png))$/.test(pathname)) throw new HttpError('NOT_FOUND','Not found.',404);
+      if (!/^\/(index\.html|src\/vendor\/pdf-lib\.min\.js|src\/[a-z0-9.-]+\.(js|css)|assets\/[a-z0-9.-]+\.(webp|svg|png))$/.test(pathname)) throw new HttpError('NOT_FOUND','Not found.',404);
       let data;
       try { data = await fs.readFile(path.join(root,pathname)); } catch { throw new HttpError('NOT_FOUND','Not found.',404); }
       res.writeHead(200,{'Content-Type':types[path.extname(pathname)]}); res.end(req.method === 'HEAD' ? undefined : data);

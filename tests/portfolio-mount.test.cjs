@@ -68,7 +68,7 @@ async function firstAccount(initialHash = '#portfolio') {
   };
   sandbox.window = sandbox;
   vm.createContext(sandbox);
-  for (const file of ['domain', 'data', 'workspace-store', 'community', 'business', 'profile', 'member', 'portfolio-model', 'analytics-model', 'portfolio-views', 'analytics-views', 'vendor/pdf-lib.min', 'valuation-report', 'portfolio']) {
+  for (const file of ['domain', 'data', 'workspace-store', 'community', 'business', 'profile', 'member', 'portfolio-model', 'analytics-model', 'portfolio-views', 'analytics-views', 'vendor/pdf-lib.min', 'valuation-report', 'collector-offers', 'portfolio']) {
     vm.runInContext(source('src/' + file + '.js'), sandbox, { filename: file + '.js' });
   }
   await vm.runInContext(source('src/app.js'), sandbox, { filename: 'app.js' });

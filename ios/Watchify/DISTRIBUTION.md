@@ -22,7 +22,7 @@ No Apple team ID, account, app record or certificate has been assumed by this pr
 
 ## 3. Archive and upload
 
-1. Check **Version** and **Build** on the Watchify target. The initial native values are `1.0` and `1`; increment the build number before uploading another build of the same version.
+1. Check **Version** and **Build** on the Watchify target. The current native version is `1.1` (build `2`). Increment the build number before uploading another build of the same version.
 2. Select a generic iOS device destination, such as **Any iOS Device (arm64)**, and choose **Product → Archive**. A simulator destination does not create the distribution archive.
 3. In **Window → Organizer → Archives**, select the new Watchify archive. Run validation, then choose **Distribute App → App Store Connect** and the upload option appropriate for your team.
 4. Allow Xcode to use the owner's valid distribution signing assets. Upload only after reviewing the archive details. Wait for Apple's processing to finish; an upload attempt is not an available TestFlight build.

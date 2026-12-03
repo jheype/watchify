@@ -183,7 +183,7 @@ test('all three views consume the real analytics model for each period without c
     for (const tab of ['portfolio', 'indices', 'trading']) {
       ctx.ui = { ...ctx.ui, period, analyticsTab: tab, analyticsBrand: 'Rolex', analyticsIndex: 'Rolex' };
       const html = views.page(ctx);
-      assert.match(html, /<h1>Analytics\.<\/h1>/);
+      assert.match(html, /<h1>Analytics<\/h1>/);
       assert.doesNotMatch(html, /NaN|Infinity|undefined|\bstyle=|\bonclick=/);
       assert.match(html, /2026-11-20/);
       assert.match(html, /View chart data/);

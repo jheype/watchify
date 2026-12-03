@@ -43,11 +43,15 @@
 
   function gate(body) {
     element('header').innerHTML = '';
-    element('main').innerHTML = '<div class="preview-gate"><div class="preview-shell"><aside class="preview-editorial" aria-label="About Watchify"><a class="preview-wordmark" href="/" aria-label="Watchify home">watchify<span class="preview-brand-dot" aria-hidden="true"></span></a><div class="preview-editorial-copy"><p class="preview-kicker">A collector’s perspective</p><p class="preview-editorial-title">Know what<br> you own.</p><p class="preview-editorial-description">Your watches. Their value. A clearer view of your collection and the market around it.</p></div><figure class="preview-editorial-photo"><img src="assets/hero-rolex.webp" width="840" height="560" alt="Close-up of a Rolex Submariner dial and bezel"><figcaption><span>Every detail has a story.</span><span>Reference imagery</span></figcaption></figure><p class="preview-editorial-footnote">Collection · Price history · Market perspective</p></aside><section class="preview-card">' + body + '</section></div></div>';
+    element('main').innerHTML = `<div class="preview-gate"><div class="preview-shell">
+      <aside class="preview-editorial" aria-label="Watchify">
+        <a class="preview-wordmark" href="/" aria-label="Watchify home"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 7l5 12 5-10 5 10 5-12M12 3v2"/></svg>Watchify</a>
+        <figure class="preview-editorial-photo"><img src="assets/hero-rolex.webp" width="840" height="560" alt="A close view of a luminous watch dial"></figure>
+      </aside><section class="preview-card">${body}</section></div></div>`;
     element('footer').innerHTML = '';
   }
   function waiting(title, text) {
-    gate('<span class="preview-kicker">Watchify 7.1.0 · Preview</span><span class="preview-loading-mark" aria-hidden="true"></span><h1>' + esc(title) + '</h1><p role="status">' + esc(text) + '</p>');
+    gate('<span class="preview-loading-mark" aria-hidden="true"></span><h1>' + esc(title) + '</h1><p role="status">' + esc(text) + '</p>');
   }
   function safeMessage(error, fallback) {
     if (error?.code === 'invalid_credentials') return 'The email or password is incorrect.';
@@ -114,11 +118,11 @@
       function render(mode = 'signin', email = '', message = '') {
         const version = ++rendering;
         const signup = mode === 'signup', password = signup || mode === 'signin';
-        const titles = { signin: 'Your collection awaits.', signup: 'Begin your collection.', reset: 'A fresh start.' };
-        const descriptions = { signin: 'Sign in for a closer look at your watches and their value.', signup: 'Create a private space for your watches, price history and market perspective.', reset: 'Enter your account email. Request the reset link here, then open the newest email link in this same browser.' };
+        const titles = { signin: 'Welcome back', signup: 'Create your account', reset: 'Reset your password' };
+        const descriptions = { signin: 'Sign in to open your private watch collection.', signup: 'Create a private space for your watches, price history and market perspective.', reset: 'Enter your account email. Request the reset link here, then open the newest email link in this same browser.' };
         const actions = { signin: 'Sign in to Watchify', signup: 'Create account', reset: 'Request reset link' };
         const links = mode === 'signin' ? '<button id="preview-create-account" type="button">Create account</button><button id="preview-forgot-password" type="button">Forgot password?</button>' : '<button id="preview-back-signin" type="button">Back to sign in</button>';
-        gate('<span class="preview-kicker">Watchify 7.1.0 · Preview</span><h1>' + titles[mode] + '</h1><p>' + descriptions[mode] + '</p><p class="preview-message" id="preview-auth-message" role="status">' + esc(message) + '</p><form id="preview-login" class="preview-form"><label>Email address<input id="preview-auth-email" name="email" type="email" autocomplete="username" maxlength="254" value="' + esc(email) + '" required></label>' + (password ? '<label>Password<input id="preview-auth-password" name="password" type="password" autocomplete="' + (signup ? 'new-password' : 'current-password') + '" ' + (signup ? 'minlength="12" aria-describedby="preview-password-help" ' : '') + 'maxlength="256" required></label>' : '') + (signup ? '<p class="preview-password-help" id="preview-password-help">Use at least 12 characters.</p><label>Confirm password<input id="preview-auth-confirm" name="confirm" type="password" autocomplete="new-password" minlength="12" maxlength="256" required></label>' : '') + '<p class="preview-error" id="preview-login-error" role="alert"></p><button id="preview-auth-submit" class="btn primary full" type="submit">' + actions[mode] + '</button></form><nav class="preview-auth-links" aria-label="Account access">' + links + '</nav><p class="preview-note">Your collection is private to your account.<br>Market prices and movements are illustrative in this preview.</p>');
+        gate('<h1>' + titles[mode] + '</h1><p>' + descriptions[mode] + '</p><p class="preview-message" id="preview-auth-message" role="status">' + esc(message) + '</p><form id="preview-login" class="preview-form"><label>Email address<input id="preview-auth-email" name="email" type="email" autocomplete="username" maxlength="254" value="' + esc(email) + '" required></label>' + (password ? '<label>Password<input id="preview-auth-password" name="password" type="password" autocomplete="' + (signup ? 'new-password' : 'current-password') + '" ' + (signup ? 'minlength="12" aria-describedby="preview-password-help" ' : '') + 'maxlength="256" required></label>' : '') + (signup ? '<p class="preview-password-help" id="preview-password-help">Use at least 12 characters.</p><label>Confirm password<input id="preview-auth-confirm" name="confirm" type="password" autocomplete="new-password" minlength="12" maxlength="256" required></label>' : '') + '<p class="preview-error" id="preview-login-error" role="alert"></p><button id="preview-auth-submit" class="btn primary full" type="submit">' + actions[mode] + '</button></form><nav class="preview-auth-links" aria-label="Account access">' + links + '</nav><p class="preview-note">Your collection is private to your account.<br>Market prices and movements are illustrative in this preview.</p>');
         const form = element('preview-login'), button = element('preview-auth-submit'), errorText = element('preview-login-error');
         const navigate = next => { if (!button.disabled) render(next, element('preview-auth-email').value.trim()); };
         element('preview-create-account')?.addEventListener('click', () => navigate('signup'));
@@ -227,7 +231,7 @@
     } finally { cleanUrl(); }
   }
   async function retryGate(title, text) {
-    gate('<span class="preview-kicker">Watchify 7.1.0 · Preview</span><h1>' + esc(title) + '</h1><p>' + esc(text) + '</p><button id="preview-retry-load" class="btn primary full">Try again</button>');
+    gate('<h1>' + esc(title) + '</h1><p>' + esc(text) + '</p><button id="preview-retry-load" class="btn primary full">Try again</button>');
     await new Promise(resolve => element('preview-retry-load').addEventListener('click', resolve, { once: true }));
   }
   async function authenticate() {
@@ -519,5 +523,17 @@
     return '<div class="preview-security"><a href="#account" class="text-link">Back to your collection</a><header class="preview-security-heading"><span class="preview-kicker">Watchify 7.1.0 · Your space</span><h1>Personal by design.</h1><p class="preview-help">Your account keeps your collection and saved changes together, in a workspace of your own.</p></header><section aria-labelledby="preview-account-heading"><h2 id="preview-account-heading">Account details</h2><dl><div><dt>Signed in as</dt><dd class="preview-account-email">' + esc(user?.email) + '</dd></div><div><dt>Your collection</dt><dd>Private to this account</dd></div><div><dt>Password recovery</dt><dd>Available from the sign-in screen</dd></div></dl><p class="preview-help">To reset your password, save your changes and sign out, then choose Forgot password? Open the newest reset email in the same browser. Email delivery must be available for your address. MFA setup is not available in this release.</p></section><div class="preview-security-note"><span class="preview-kicker">A note on the data</span><p class="preview-help">Prices, market movements and price history are illustrative in this preview. Collection details you add are saved to your private workspace.</p></div></div>';
   }
   function fatal() { waiting('Watchify could not be opened.', 'Your saved cloud workspace has not been replaced. Reload this page or ask João to check the test environment.'); }
-  root.WatchifyPreview = Object.freeze({ authenticate, restoreWorkspace, startSync, syncNow, securityPage, fatal, assertActive: assertCurrentWorkspace });
+  async function collectorRequest(action, data) {
+    assertCurrentWorkspace();
+    const { data: auth } = await client.auth.getSession();
+    assertCurrentWorkspace();
+    if (!auth.session || auth.session.user.id !== user.id) throw sessionChanged();
+    const response = await fetch('/api/collector', {method:'POST', credentials:'omit', redirect:'error', cache:'no-store',
+      headers:{'Content-Type':'application/json', Authorization:'Bearer '+auth.session.access_token},
+      body:JSON.stringify({action,data})});
+    const result = await response.json();
+    assertCurrentWorkspace();
+    return result;
+  }
+  root.WatchifyPreview = Object.freeze({ collectorRequest, authenticate, restoreWorkspace, startSync, syncNow, securityPage, fatal, assertActive: assertCurrentWorkspace });
 })(globalThis);

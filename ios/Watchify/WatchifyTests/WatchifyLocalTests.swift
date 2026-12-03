@@ -50,10 +50,11 @@ final class WatchifyLocalTests: XCTestCase {
         session.localWorkspace = WatchifyLocalWorkspace(directory: folder)
         let controller = WatchifyWebContainerController(session: session)
         let scene = try XCTUnwrap(UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first)
+        let previousWindow = scene.windows.first(where: { $0.isKeyWindow })
         let window = UIWindow(windowScene: scene)
         window.rootViewController = controller
         window.makeKeyAndVisible()
-        defer { window.isHidden = true; session.detach() }
+        defer { window.isHidden = true; previousWindow?.makeKeyAndVisible(); session.detach() }
         controller.loadViewIfNeeded()
         let web = try XCTUnwrap(controller.view.subviews.compactMap { $0 as? WKWebView }.first)
         func js(_ source: String) async throws -> Bool {
@@ -62,7 +63,15 @@ final class WatchifyLocalTests: XCTestCase {
         try await waitUntil("three locally seeded watches") {
             try await js("document.querySelectorAll('.pf-piece').length === 3 && WatchifyNative.available()")
         }
-        let screenshot = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
+        try await waitUntil("offline reference photographs") {
+            try await js("[...document.querySelectorAll('.pf-piece-photo img')].every(img => img.complete && img.naturalWidth > 0)")
+        }
+        let accountReachable = try await js("document.querySelector('.pf-top-tools .pf-avatar').getBoundingClientRect().height >= 40")
+        XCTAssertTrue(accountReachable, "Settings must be reachable from the iPhone header")
+        let capture = UIGraphicsImageRenderer(bounds: window.bounds).image { _ in
+            window.drawHierarchy(in: window.bounds, afterScreenUpdates: true)
+        }
+        let screenshot = XCTAttachment(image: capture)
         screenshot.name = "Watchify collection"
         screenshot.lifetime = .keepAlways
         add(screenshot)
@@ -91,8 +100,11 @@ final class WatchifyLocalTests: XCTestCase {
         _ = try await js("document.querySelector('[data-pf-action=\"export\"]').click(); true")
         try await waitUntil("native CSV share sheet") { controller.presentedViewController is UIActivityViewController }
         _ = try await js("WatchifyNative.cancelDownloads(); true")
+        _ = try await js("window.previousLocalPage = true; true")
         session.openInitialPage()
-        try await waitUntil("reopened four-watch collection") { try await js("document.querySelectorAll('.pf-piece').length === 4") }
+        try await waitUntil("reopened four-watch collection") {
+            try await js("!window.previousLocalPage && document.querySelectorAll('.pf-piece').length === 4")
+        }
         let stored = try await session.localWorkspace.read()
         XCTAssertTrue(stored?.payload.contains("LOCAL-QA") == true)
     }

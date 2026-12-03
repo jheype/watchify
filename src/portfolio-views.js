@@ -38,8 +38,9 @@
       return `<tr>${cell}${valueCell(watch.valueGBP, 'Full set · Excellent')}<td>${change(move(watch))}</td><td class="pf-spark-column">${spark(model.history({ catalogueId: watch.id, period: '6M' }), watch.change6M)}</td><td class="pf-follow-column">${followButton(watch)}</td></tr>`;
     };
     const mobileRow = watch => {
+      const highest = Math.max(...watch.regions.map(region => region.valueGBP));
       const regional = tab === 'region' ? `<dl class="pf-pocket-regions">${watch.regions.map(region =>
-        `<div><dt>${esc(({uk:'UK',us:'US',hk:'Hong Kong'})[region.id])}</dt><dd>${esc(money(region.valueGBP))}</dd></div>`).join('')}</dl>` : '';
+        `<div><dt>${region.valueGBP===highest?'<span class="pf-region-high" aria-label="Highest regional value">↑ </span>':''}${esc(({uk:'UK',us:'US',hk:'Hong Kong'})[region.id])}</dt><dd>${esc(money(region.valueGBP))}</dd></div>`).join('')}</dl>` : '';
       return `<li><div class="pf-pocket-row">${watchCell(watch, null, { owned: owned.has(watch.id) })}
         <span class="pf-piece-price"><strong>${esc(money(watch.valueGBP))}</strong>${change(move(watch))}</span>
         ${followButton(watch)}</div>${regional}</li>`;

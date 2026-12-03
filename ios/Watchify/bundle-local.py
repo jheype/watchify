@@ -49,8 +49,8 @@ def bundle(destination):
         shutil.copyfile(source, target)
     for entry in (LOCAL / "WatchifyLocalOutputs.xcfilelist").read_text().splitlines():
         rel = entry.partition("/WatchifyLocal/")[2]
-        if rel.startswith("assets/") and rel.endswith(".webp"):
-            shutil.copyfile(ROOT / rel, destination / rel)
+        if rel.startswith("assets/") and rel.endswith(".jpg"):
+            shutil.copyfile(LOCAL / "Photos" / Path(rel).name, destination / rel)
     shutil.copyfile(ROOT / "src/vendor/LICENSE-pdf-lib.md", destination / "src/vendor/LICENSE-pdf-lib.md")
     (destination / "index.html").write_text(html)
 

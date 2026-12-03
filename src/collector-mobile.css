@@ -1,10 +1,12 @@
+.watchify-local { --pf-cover-image: url("../assets/hero-rolex.jpg"); }
+
 /* The collection cover and watch rows are shared by web and iPhone. */
 .pf-collector { max-width: 1060px; margin-inline: auto; }
 .pf-ledger-hero { overflow: hidden; border: 1px solid var(--pf-line); border-radius: 16px; background: var(--pf-panel); }
 .pf-ledger-cover { position: relative; isolation: isolate; background: #111413; }
 .pf-ledger-cover::before {
   content: ""; position: absolute; inset: 0 0 0 25%; z-index: -1;
-  background: url("../assets/hero-rolex.webp") 67% 50% / cover no-repeat;
+  background: var(--pf-cover-image, url("../assets/hero-rolex.webp")) 67% 50% / cover no-repeat;
   filter: grayscale(72%); opacity: .83;
   -webkit-mask-image: linear-gradient(90deg, transparent, #000 71%);
   mask-image: linear-gradient(90deg, transparent, #000 71%);
@@ -37,7 +39,7 @@
 .pf-piece { display: grid; grid-template-columns: 56px minmax(0, 1fr) auto; align-items: center; gap: 15px; padding: 13px 2px; }
 .pf-piece:hover .pf-piece-name strong { color: var(--pf-gold); }
 .pf-piece-photo { overflow: hidden; border-radius: 9px; background: #deddd4; height: 66px; }
-.pf-piece-photo img { width: 100%; height: 100%; object-fit: contain; mix-blend-mode: multiply; }
+.pf-piece-photo img { width: 100%; height: 100%; object-fit: cover; mix-blend-mode: multiply; }
 .pf-piece-name, .pf-piece-price { min-width: 0; display: flex; flex-direction: column; align-items: flex-start; gap: 2px; }
 .pf-piece-name strong { font: 500 16px/1.25 var(--pf-sans); letter-spacing: -.025em; }
 .pf-piece-name > span { font-size: 12px; color: var(--pf-muted); overflow-wrap: anywhere; }
@@ -47,6 +49,15 @@
 .pf-add-piece { background: var(--pf-gold); color: #171713; border-radius: 50%; width: 40px; height: 40px; }
 .pf-pocket-list, .pf-inline-estimate { display: none; }
 .pf-detail-identity { min-width: 0; }
+.pf-detail-image { display: block; width: 100%; cursor: zoom-in; }
+.pf-photo-zoom { position: absolute; bottom: 7px; right: 7px; display: grid; place-items: center; width: 25px; height: 25px; background: #161915cf; color: #f6f2e9; border-radius: 50%; }
+.pf-photo-zoom .icon { width: 13px; height: 13px; }
+.pf-detail-date { margin-top: 3px; font-size: 11px; color: var(--pf-muted); }
+.pf-remove-watch { margin-top: 15px; min-height: 44px; color: var(--pf-muted); }
+.pf-photo-sheet { margin: 0; }
+.pf-photo-sheet img { width: 100%; max-height: 58dvh; object-fit: contain; background: #e4e1d7; border-radius: 8px; }
+.pf-photo-sheet figcaption { margin-top: 10px; color: var(--pf-muted); font-size: 12px; }
+.pf-region-high { color: var(--pf-gold); font-weight: 600; }
 .pf-detail-identity .pf-detail-tags { margin-bottom: 18px; }
 
 @media (max-width: 760px), (max-height: 480px) and (pointer: coarse) {
@@ -64,7 +75,7 @@
   .pf-mobile-brand { display: inline-flex; gap: 6px; font-size: 28px; }
   .pf-mobile-brand .pf-brand-symbol { width: 23px; height: 26px; }
   .pf-top-tools { gap: 12px; }
-  .pf-top-tools .pf-avatar { min-width: 42px; height: 42px; font-size: 13px; background: #252821; border-color: #444a3c; }
+  .pf-top-tools > .pf-avatar { display: inline-flex; min-width: 44px; height: 44px; font-size: 13px; background: #252821; border-color: #444a3c; }
   .pf-currency { min-height: 44px; font-size: 13px; }
   .pf-mobile-nav {
     display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); position: fixed;
@@ -86,11 +97,16 @@
   .pf-ledger-history { padding: 10px 16px 0; }
   .pf-ledger-chart-heading { gap: 5px; }
   .pf-periods { background: transparent; border: 0; padding: 0; gap: 1px; }
-  .pf-periods button, .pf-detail-chart .pf-periods button { min-width: 34px; min-height: 44px; padding: 4px; border-radius: 6px; font-size: 12px; }
+  .pf-periods button, .an-page .pf-periods button, .pf-detail-chart .pf-periods button { min-width: 34px; min-height: 44px; padding: 4px; border-radius: 6px; font-size: 12px; }
   .pf-periods button[aria-pressed="true"] { color: var(--pf-gold); background: #2f2e24; }
   .pf-chart-axis, .an-chart-axis { font-size: 11px; fill: var(--pf-subtle); }
   .pf-chart-line { stroke-width: 2.2px; }
   .pf-chart-point { opacity: 1; }
+  .pf-app .pf-change .icon { display: block; }
+  .pf-detail-chart .pf-chart-caption, .pf-detail-price-header .pf-row-sub, .pf-market-note { font-size: 11px; }
+  .an-metric-label { font-size: 11px; }
+  .an-tabs { margin-bottom: 12px; }
+  .an-page .pf-source-note { margin-block: 10px 16px; }
   .pf-chart-caption { min-height: 23px; font-size: 11px; }
   .pf-chart-history summary, .an-data-table summary, .an-method-details summary { min-height: 35px; padding-block: 7px; font-size: 12px; color: var(--pf-muted); }
   .pf-ledger-range { margin-top: 2px; }
@@ -160,7 +176,6 @@
   .pf-detail-chart { grid-row: 3; padding: 12px; }
   .pf-detail-actions { grid-row: 4; display: flex; flex-wrap: wrap; gap: 5px; }
   .pf-detail-actions > .pf-btn { flex: 1; width: auto; white-space: normal; min-height: 44px; font-size: 12px; }
-  .pf-detail-actions .pf-remove-watch { order: 3; }
   .pf-detail-layout .pf-detail-specs { order: 5; }
   .pf-detail-range, .pf-dl > div, .pf-region-card p, .pf-purchase-panel p { font-size: 12px; }
   .pf-back-link { min-height: 36px; margin-bottom: 10px; }

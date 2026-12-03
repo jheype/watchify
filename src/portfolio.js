@@ -42,20 +42,29 @@
     const d=values.map((v,i)=>`${i?'L':'M'}${(i/Math.max(1,values.length-1)*80+2).toFixed(1)},${(27-(v-min)/spread*23).toFixed(1)}`).join(' ');
     return `<svg class="pf-spark ${percent<0?'is-negative':''}" viewBox="0 0 84 31" aria-hidden="true"><path d="${d}"/></svg>`;
   }
-  async function mount({state,preview}) {
+  async function mount({state,preview,local}) {
     const $ = selector => document.querySelector(selector);
     const modelAPI=root.WatchifyPortfolioModel;
     if(!modelAPI || !root.WatchifyPortfolioViews || !root.WatchifyAnalyticsModel || !root.WatchifyAnalyticsViews || !root.WatchifyValuationReport) throw new Error('Collection modules are unavailable');
     let toastTimer=null, chartPoints=[], chartGeometry=null, modalFocus=null, uploadGeneration=0, reportGeneration=0;
     const ui={period:'6M',view:'list',marketTab:'rising',marketBrand:'all',marketQuery:'',marketPeriod:'week',alertTab:'all',analyticsTab:'portfolio',analyticsBrand:'all',analyticsIndex:'all',analyticsWatch:'submariner',reportBusy:false,exportBusy:false,suggestionIndex:-1,draft:null,uploadBusy:false};
+    // The offline bundle uses JPEG copies; portfolio records retain their catalogue identifiers.
+    const photoURL = path => local && /^assets\/[a-z-]+\.webp$/.test(path) ? path.replace(/\.webp$/, '.jpg') : path;
     const money=value=>root.WatchifyDomain.formatMoney(value,state.currency);
     const moneyExact=value=>{const converted=root.WatchifyDomain.convertMoney(value,state.currency);return new Intl.NumberFormat('en-GB',{style:'currency',currency:state.currency,minimumFractionDigits:Number.isInteger(converted)?0:2,maximumFractionDigits:2}).format(converted);};
-    const compact=value=>new Intl.NumberFormat('en-GB',{style:'currency',currency:state.currency,notation:'compact',maximumFractionDigits:1}).format(root.WatchifyDomain.convertMoney(value,state.currency));
+    const axisMoney = (value, range) => {
+      const converted = root.WatchifyDomain.convertMoney(value, state.currency);
+      const showFull = Math.abs(converted) < 100000 || range < 1000;
+      return new Intl.NumberFormat('en-GB', { style: 'currency', currency: state.currency,
+        notation: showFull ? 'standard' : 'compact', maximumFractionDigits: showFull ? 0 : 2 }).format(converted);
+    };
+    const edit = operation => local ? local.commit(operation) : operation();
+    const isWatchForm = page => page === "add" || page === "edit";
     const assertActive=()=>{if(preview) preview.assertActive();};
     const isNewMember=!state.member;
     // Preserve historical snapshots and initialise their required record groups.
     // None of the legacy views or action handlers are mounted.
-    root.WatchifyMember.create({state,byId:id=>state.watches.find(w=>w.id===id),money,esc,icon,render(){},toast(){},openModal(){},closeModal(){},card:()=>'',route:()=>['portfolio']});
+    if (!local) root.WatchifyMember.create({state,byId:id=>state.watches.find(w=>w.id===id),money,esc,icon,render(){},toast(){},openModal(){},closeModal(){},card:()=>'',route:()=>['portfolio']});
     if(isNewMember) state.member.profile.nickname='Collector';
     const model=modelAPI.create({state});
     const analytics=root.WatchifyAnalyticsModel.create({model});
@@ -65,17 +74,17 @@
       const watch=id?model.find(id):null;
       return {catalogueId:watch?.id||'',search:watch?watch.reference+' · '+watch.model:'',year:watch?.year||new Date().getFullYear(),set:'full',condition:'Excellent',image:'',serial:'',serviceHistory:'',purchasePriceGBP:'',purchaseDate:''};
     };
-    const pageHeading=(kicker,title,copy,actions='')=>`<div class="pf-page-heading"><div><p class="pf-micro">${esc(kicker)}</p><h1>${esc(title)}</h1>${copy?`<p>${esc(copy)}</p>`:''}</div>${actions?`<div class="pf-heading-actions">${actions}</div>`:''}</div>`;
+    const pageHeading=(kicker,title,copy,actions='')=>`<div class="pf-page-heading"><div>${kicker?`<p class="pf-micro">${esc(kicker)}</p>`:''}<h1>${esc(title)}</h1>${copy?`<p>${esc(copy)}</p>`:''}</div>${actions?`<div class="pf-heading-actions">${actions}</div>`:''}</div>`;
     const empty=(title,copy,actions='')=>`<section class="pf-empty">${icon('watch')}<h2>${esc(title)}</h2><p>${esc(copy)}</p>${actions}</section>`;
     const sourceNote=()=>`<p class="pf-source-note">${icon('info')}<span>Illustrative prices · ${dateLabel(modelAPI.AS_OF)}. Figures are sample market estimates, not live quotes.</span></p>`;
     const footer=()=>`<div class="pf-page-footer"><span>© ${new Date().getFullYear()} Watchify · Collection intelligence</span><button type="button" data-pf-action="data-info">${icon('info')} About the data</button></div>`;
     const navLink=(href,name,symbol,current,key,mobile=false)=>`<a href="#${href}" ${current===key?'aria-current="page"':''} class="${mobile&&key==='add'?'pf-mobile-add':''}">${icon(symbol)}<span>${name}</span>${!mobile&&key==='alerts'&&model.alerts().filter(a=>!a.read).length?`<span class="pf-nav-count">${model.alerts().filter(a=>!a.read).length}</span>`:''}</a>`;
     const brand=className=>`<a class="pf-brand ${className||''}" href="#portfolio" aria-label="Watchify home"><span class="pf-brand-symbol">${icon('mark')}</span><span>watchify<span class="pf-brand-dot">.</span></span></a>`;
     function header() {
-      const page=route()[0], current=['market','analytics','add','alerts','settings'].includes(page)?page:'portfolio';
+      const page=route()[0], current=page==='edit'?'add':page==='watch'?'market':['market','analytics','add','alerts','settings'].includes(page)?page:'portfolio';
       const nickname=state.member.profile.nickname||'Collector';
       const initials=nickname.trim().split(/\s+/).slice(0,2).map(w=>w[0]||'').join('').toUpperCase();
-      const items=[['portfolio','Portfolio','portfolio'],['market','Market','chart'],['analytics','Analytics','analytics'],['add','Add a watch','plus'],['alerts','Alerts','bell']];
+      const items=[['portfolio','Portfolio','portfolio'],['market','Market','chart'],['add','Add a watch','plus'],['analytics','Analytics','analytics'],['alerts','Alerts','bell']];
       $('#header').innerHTML=`<aside class="pf-sidebar" aria-label="Watchify navigation">${brand()}<p class="pf-brand-caption">COLLECTION INTELLIGENCE</p><p class="pf-nav-label">Your workspace</p><nav class="pf-side-nav" aria-label="Main navigation">${items.map(([key,label,symbol])=>navLink(key,label,symbol,current,key)).join('')}</nav><div class="pf-sidebar-bottom"><div class="pf-sidebar-note">${icon('shield')}<p>Collected with care.<br>Understood with clarity.</p><span>A private view of what you own.</span></div><a href="#settings" class="pf-sidebar-account" ${current==='settings'?'aria-current="page"':''}><span class="pf-avatar">${esc(initials)}</span><span>${esc(nickname)}<small>Personal collection</small></span>${icon('chevron')}</a></div></aside><div class="pf-topbar">${brand('pf-mobile-brand')}<div class="pf-crumb"><span>MY WATCHIFY</span>${icon('chevron')}<strong>${({portfolio:'OVERVIEW',market:'MARKET INTELLIGENCE',analytics:'COLLECTION ANALYTICS',add:'ADD A WATCH',alerts:'ALERTS',settings:'YOUR ACCOUNT'})[current]}</strong></div><div class="pf-top-tools"><span class="pf-data-badge"><i class="pf-dot"></i> Sample market data</span><label class="sr-only" for="pf-currency">Display currency</label><select class="pf-currency" id="pf-currency">${['GBP','USD','EUR'].map(c=>`<option value="${c}" ${c===state.currency?'selected':''}>${c}</option>`).join('')}</select><a class="pf-icon-button pf-notification-link" href="#alerts" aria-label="Your alerts">${icon('bell')}${model.alerts().some(a=>!a.read)?'<span class="pf-notification-count"></span>':''}</a><a href="#settings" class="pf-avatar" aria-label="Your account">${esc(initials)}</a></div></div><nav class="pf-mobile-nav" aria-label="Mobile navigation">${items.map(([key,label,symbol])=>navLink(key,key==='portfolio'?'Home':key==='add'?'Add':label,symbol,current,key,true)).join('')}</nav>`;
       $('#footer').innerHTML='';
       $('#compare-dock').innerHTML='';
@@ -86,22 +95,24 @@
       chartPoints=series;
       const values=series.map(p=>p.valueGBP), lo=Math.min(...values), hi=Math.max(...values), padding=(hi-lo)*.23||Math.max(hi*.02,1);
       const min=Math.max(0,lo-padding), max=hi+padding, range=max-min||1;
-      const width=640,height=200,left=0,right=63,top=15,bottom=171,plotWidth=width-left-right;
+      const narrow = root.matchMedia?.('(max-width: 760px)').matches;
+      const width = narrow ? 358 : 640, height = narrow ? 148 : 200;
+      const left = 1, right = narrow ? 46 : 63, top = 12, bottom = height - 29, plotWidth = width - left - right;
       const x=i=>left+i/Math.max(1,series.length-1)*plotWidth, y=v=>bottom-(v-min)/range*(bottom-top);
       chartGeometry={left,right,top,bottom,width,height,min,max};
       const line=series.map((p,i)=>`${i?'L':'M'}${x(i).toFixed(2)} ${y(p.valueGBP).toFixed(2)}`).join(' ');
       const fill=`${line} L${x(series.length-1)} ${bottom} L${left} ${bottom} Z`;
       const ticks=Array.from({length:4},(_,i)=>({v:min+(max-min)*(1-i/3),y:top+(bottom-top)*i/3}));
-      return `<div class="pf-chart" data-pf-chart tabindex="0" aria-label="${esc(title)}. Use left and right arrows to inspect dates."><svg viewBox="0 0 ${width} ${height}" role="img" aria-label="${esc(title)}"><title>${esc(title)}: ${esc(shortDate(series[0].date))} to ${esc(shortDate(series.at(-1).date))}</title><defs><linearGradient id="pf-chart-fill" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#c7aa76" stop-opacity=".17"/><stop offset="100%" stop-color="#c7aa76" stop-opacity="0"/></linearGradient></defs>${ticks.map(t=>`<line x1="0" y1="${t.y}" x2="${plotWidth}" y2="${t.y}" class="pf-chart-grid"/><text x="${width}" y="${t.y+3}" text-anchor="end" class="pf-chart-axis">${esc(compact(t.v))}</text>`).join('')}<path d="${fill}" fill="url(#pf-chart-fill)"/><path d="${line}" class="pf-chart-line"/><line class="pf-chart-cursor" id="pf-chart-cursor" x1="${x(series.length-1)}" x2="${x(series.length-1)}" y1="${top}" y2="${bottom}"/><circle class="pf-chart-point" id="pf-chart-point" cx="${x(series.length-1)}" cy="${y(series.at(-1).valueGBP)}" r="4"/><text x="0" y="195" class="pf-chart-axis">${esc(shortDate(series[0].date))}</text><text x="${plotWidth/2}" y="195" text-anchor="middle" class="pf-chart-axis">${esc(shortDate(series[Math.floor((series.length-1)/2)].date))}</text><text x="${plotWidth}" y="195" text-anchor="end" class="pf-chart-axis">${esc(shortDate(series.at(-1).date))}</text></svg><div class="pf-chart-caption"><span>Illustrative history · current holdings</span><strong id="pf-chart-value">${esc(shortDate(series.at(-1).date))} · ${esc(money(series.at(-1).valueGBP))}</strong></div></div><details class="pf-chart-history"><summary>View price history as a table</summary><table><thead><tr><th scope="col">Date</th><th scope="col">Illustrative value</th></tr></thead><tbody>${series.map(p=>`<tr><td>${esc(dateLabel(p.date))}</td><td>${esc(money(p.valueGBP))}</td></tr>`).join('')}</tbody></table></details>`;
+      return `<div class="pf-chart" data-pf-chart tabindex="0" aria-label="${esc(title)}. Use left and right arrows to inspect dates."><svg viewBox="0 0 ${width} ${height}" role="img" aria-label="${esc(title)}"><title>${esc(title)}: ${esc(shortDate(series[0].date))} to ${esc(shortDate(series.at(-1).date))}</title><defs><linearGradient id="pf-chart-fill" x1="0" y1="0" x2="0%" y2="100%"><stop offset="0%" stop-color="#c7aa76" stop-opacity=".17"/><stop offset="100%" stop-color="#c7aa76" stop-opacity="0"/></linearGradient></defs>${ticks.map(t=>`<line x1="0" y1="${t.y}" x2="${plotWidth}" y2="${t.y}" class="pf-chart-grid"/><text x="${width}" y="${t.y+3}" text-anchor="end" class="pf-chart-axis">${esc(axisMoney(t.v,range))}</text>`).join('')}<path d="${fill}" fill="url(#pf-chart-fill)"/><path d="${line}" class="pf-chart-line"/><line class="pf-chart-cursor" id="pf-chart-cursor" x1="${x(series.length-1)}" x2="${x(series.length-1)}" y1="${top}" y2="${bottom}"/><circle class="pf-chart-point" id="pf-chart-point" cx="${x(series.length-1)}" cy="${y(series.at(-1).valueGBP)}" r="4"/><text x="0" y="${height - 5}" class="pf-chart-axis">${esc(shortDate(series[0].date))}</text><text x="${plotWidth/2}" y="${height - 5}" text-anchor="middle" class="pf-chart-axis">${esc(shortDate(series[Math.floor((series.length-1)/2)].date))}</text><text x="${plotWidth}" y="${height - 5}" text-anchor="end" class="pf-chart-axis">${esc(shortDate(series.at(-1).date))}</text></svg><div class="pf-chart-caption"><span>Selected date</span><strong id="pf-chart-value">${esc(shortDate(series.at(-1).date))} · ${esc(money(series.at(-1).valueGBP))}</strong></div></div><details class="pf-chart-history"><summary>View price data</summary><table><thead><tr><th scope="col">Date</th><th scope="col">Illustrative value</th></tr></thead><tbody>${series.map(p=>`<tr><td>${esc(dateLabel(p.date))}</td><td>${esc(money(p.valueGBP))}</td></tr>`).join('')}</tbody></table></details>`;
     }
     const watchCell=(watch,entry=null,options={})=>{
       const href=entry?.id?'#collection/'+encodeURIComponent(entry.id):'#watch/'+encodeURIComponent(watch.id);
-      return `<a class="pf-watch-cell" href="${href}"><span class="pf-thumb"><img src="${esc(entry?.image||watch.image)}" alt="" width="46" height="56" loading="lazy"></span><span><span class="pf-watch-brand">${esc(watch.brand)}</span><strong>${esc(watch.model)}</strong><small>${esc(watch.reference)}</small>${options.owned?'<span class="pf-tag">In your collection</span>':''}</span></a>`;
+      return `<a class="pf-watch-cell" href="${href}"><span class="pf-thumb"><img src="${esc(photoURL(entry?.image||watch.image))}" alt="" width="46" height="56" loading="lazy"></span><span><span class="pf-watch-brand">${esc(watch.brand)}</span><strong>${esc(watch.model)}</strong><small>${esc(watch.reference)}</small>${options.owned?'<span class="pf-tag">In your collection</span>':''}</span></a>`;
     };
     const exampleEntries=()=>['submariner','gmt-pepsi','royal-oak','santos','speedmaster'].map(id=>{
       const w=model.find(id);return {catalogueId:id,year:w.year,set:'full',condition:'Excellent',image:'',serial:'',serviceHistory:''};
     });
-    function home() {
+    function desktopHome() {
       const personal=model.collection(),example=personal.length===0,entries=example?exampleEntries():personal;
       const summary=model.summary(entries,ui.period), points=model.history({entries,period:ui.period});
       const quotes=entries.map(entry=>({entry,w:model.quote(entry)})), brands=new Set(quotes.map(x=>x.w.brand)).size;
@@ -113,10 +124,63 @@
         const href=example?'#watch/'+encodeURIComponent(w.id):'#collection/'+encodeURIComponent(entry.id);
         return `<tr><td>${watchCell(w,entry)}</td><td class="pf-set-column">${entry.year}<span class="pf-row-sub">${esc(setLabel(entry.set))} · ${esc(entry.condition)}</span></td><td><span class="pf-row-value">${money(w.valueGBP)}</span><span class="pf-row-sub">${money(w.lowGBP)} – ${money(w.highGBP)}</span></td><td>${change(move)}</td><td class="pf-row-action"><a href="${href}" class="pf-icon-button" aria-label="View ${esc(w.brand+' '+w.model)}">${icon('chevron','pf-table-arrow')}</a></td></tr>`;
       }).join('')}</tbody></table></div>`;
-      const cards=`<div class="pf-collection-grid">${sorted.map(({entry,w})=>`<a class="pf-watch-card" href="${example?'#watch/'+encodeURIComponent(w.id):'#collection/'+encodeURIComponent(entry.id)}"><div class="pf-watch-card-image"><img src="${esc(entry.image||w.image)}" alt="${esc(w.brand+' '+w.model)}" width="280" height="240" loading="lazy"><span class="pf-card-year">${entry.year}</span></div><div class="pf-watch-card-body"><p class="pf-micro">${esc(w.brand)}</p><h3>${esc(w.model)}</h3><p class="pf-watch-card-ref">${esc(w.reference)}</p><div class="pf-watch-card-value"><span>${money(w.valueGBP)}</span>${change(model.summary([entry],ui.period).changePercent)}</div></div></a>`).join('')}</div>`;
+      const cards=`<div class="pf-collection-grid">${sorted.map(({entry,w})=>`<a class="pf-watch-card" href="${example?'#watch/'+encodeURIComponent(w.id):'#collection/'+encodeURIComponent(entry.id)}"><div class="pf-watch-card-image"><img src="${esc(photoURL(entry.image||w.image))}" alt="${esc(w.brand+' '+w.model)}" width="280" height="240" loading="lazy"><span class="pf-card-year">${entry.year}</span></div><div class="pf-watch-card-body"><p class="pf-micro">${esc(w.brand)}</p><h3>${esc(w.model)}</h3><p class="pf-watch-card-ref">${esc(w.reference)}</p><div class="pf-watch-card-value"><span>${money(w.valueGBP)}</span>${change(model.summary([entry],ui.period).changePercent)}</div></div></a>`).join('')}</div>`;
       return pageHeading('Your private portfolio','Your collection.','A clear view of what you own, and where it stands.',`<a href="#analytics" class="pf-btn pf-btn-outline">${icon('analytics')} View analytics</a><a href="#add" class="pf-btn pf-btn-primary">${icon('plus')} Add a watch</a>`)+
         (example?`<div class="pf-example-bar"><span><i class="pf-dot"></i> <strong>Example collection</strong> · Explore a sample portfolio. Your own collection starts empty.</span><a href="#add">Make it yours ${icon('arrow','small')}</a></div>`:'')+
-        `<div class="pf-overview-grid"><section class="pf-panel pf-value-panel" aria-label="Collection value"><div class="pf-value-top"><div><p class="pf-value-label">${example?'Example collection value':'Total collection value'}</p><div class="pf-value">${money(summary.valueGBP)}</div><div class="pf-value-change"><span class="pf-change ${summary.changeGBP>=0?'pf-positive':'pf-negative'}">${icon(summary.changeGBP>=0?'up':'falling')}${signedMoney(summary.changeGBP)} (${summary.changePercent>=0?'+':'−'}${Math.abs(summary.changePercent).toFixed(2)}%)</span><span>over ${periodLabel(ui.period)}</span></div></div>${periodControls()}</div>${chart(points,'Collection value over '+periodLabel(ui.period))}<div class="pf-value-meta"><span>Estimated range <strong>${money(summary.lowGBP)} – ${money(summary.highGBP)}</strong></span><span><i class="pf-dot"></i> Sample · ${shortDate(modelAPI.AS_OF)}</span></div></section><aside class="pf-panel pf-insight-panel"><h2>Collection at a glance</h2><div class="pf-overview-stats"><div><span class="pf-stat-label">Timepieces</span><div class="pf-stat-value">${entries.length.toString().padStart(2,'0')}</div></div><div><span class="pf-stat-label">Watchmakers</span><div class="pf-stat-value">${String(brands).padStart(2,'0')}</div></div></div><p class="pf-insight-label">Strongest 6-month movement</p>${best?`<a class="pf-leading" href="#watch/${encodeURIComponent(best.w.id)}"><span class="pf-thumb"><img src="${esc(best.w.image)}" alt="" width="46" height="56"></span><span><strong>${esc(best.w.model)}</strong><small>${esc(best.w.brand)}</small>${change(best.w.change6M)}</span></a>`:''}<p class="pf-insight-note">${example?'A portfolio built around <strong>the pieces that matter to you.</strong> Add your first watch to start your own view.':'Every piece has a story. Your portfolio brings their <strong>value into one view.</strong>'}</p><a class="pf-insight-link" href="#market">Explore the market ${icon('arrow','small')}</a></aside></div><section aria-labelledby="pf-collection-title"><div class="pf-section-heading"><h2 id="pf-collection-title">${example?'Example watches':'Your watches'} <span class="pf-count">${entries.length}</span></h2><div class="pf-section-tools">${!example?`<button class="pf-text-link" type="button" data-pf-action="export">${icon('download')} Export</button>`:''}<div class="pf-view-switch" role="group" aria-label="Collection layout"><button type="button" id="pf-view-list" data-pf-action="view" data-value="list" aria-label="List view" aria-pressed="${ui.view==='list'}">${icon('list')}</button><button type="button" id="pf-view-grid" data-pf-action="view" data-value="grid" aria-label="Grid view" aria-pressed="${ui.view==='grid'}">${icon('grid')}</button></div></div></div>${ui.view==='grid'?cards:table}<div class="pf-collection-footer"><span>${example?'Illustrative watches, not recorded as your possessions.':'Values reflect your year, condition, box and papers.'}</span><span>All values in ${esc(state.currency)}</span></div></section><section class="pf-market-strip" aria-label="Market this week"><div class="pf-strip-intro"><p class="pf-micro">A wider perspective</p><h3>This week in watches.</h3><a class="pf-text-link" href="#market">View market ${icon('arrow')}</a></div>${model.catalogue().sort((a,b)=>b.changeWeek-a.changeWeek).slice(0,3).map(w=>`<a class="pf-strip-item" href="#watch/${encodeURIComponent(w.id)}"><small>${esc(w.brand)}</small><strong>${esc(w.model)}</strong>${change(w.changeWeek)}</a>`).join('')}</section>${footer()}`;
+        `<div class="pf-overview-grid"><section class="pf-panel pf-value-panel" aria-label="Collection value"><div class="pf-value-top"><div><p class="pf-value-label">${example?'Example collection value':'Total collection value'}</p><div class="pf-value">${money(summary.valueGBP)}</div><div class="pf-value-change"><span class="pf-change ${summary.changeGBP>=0?'pf-positive':'pf-negative'}">${icon(summary.changeGBP>=0?'up':'falling')}${signedMoney(summary.changeGBP)} (${summary.changePercent>=0?'+':'−'}${Math.abs(summary.changePercent).toFixed(2)}%)</span><span>over ${periodLabel(ui.period)}</span></div></div>${periodControls()}</div>${chart(points,'Collection value over '+periodLabel(ui.period))}<div class="pf-value-meta"><span>Estimated range <strong>${money(summary.lowGBP)} – ${money(summary.highGBP)}</strong></span><span><i class="pf-dot"></i> Sample · ${shortDate(modelAPI.AS_OF)}</span></div></section><aside class="pf-panel pf-insight-panel"><h2>Collection at a glance</h2><div class="pf-overview-stats"><div><span class="pf-stat-label">Timepieces</span><div class="pf-stat-value">${entries.length.toString().padStart(2,'0')}</div></div><div><span class="pf-stat-label">Watchmakers</span><div class="pf-stat-value">${String(brands).padStart(2,'0')}</div></div></div><p class="pf-insight-label">Strongest 6-month movement</p>${best?`<a class="pf-leading" href="#watch/${encodeURIComponent(best.w.id)}"><span class="pf-thumb"><img src="${esc(photoURL(best.w.image))}" alt="" width="46" height="56"></span><span><strong>${esc(best.w.model)}</strong><small>${esc(best.w.brand)}</small>${change(best.w.change6M)}</span></a>`:''}<p class="pf-insight-note">${example?'A portfolio built around <strong>the pieces that matter to you.</strong> Add your first watch to start your own view.':'Every piece has a story. Your portfolio brings their <strong>value into one view.</strong>'}</p><a class="pf-insight-link" href="#market">Explore the market ${icon('arrow','small')}</a></aside></div><section aria-labelledby="pf-collection-title"><div class="pf-section-heading"><h2 id="pf-collection-title">${example?'Example watches':'Your watches'} <span class="pf-count">${entries.length}</span></h2><div class="pf-section-tools">${!example?`<button class="pf-text-link" type="button" data-pf-action="export">${icon('download')} Export</button>`:''}<div class="pf-view-switch" role="group" aria-label="Collection layout"><button type="button" id="pf-view-list" data-pf-action="view" data-value="list" aria-label="List view" aria-pressed="${ui.view==='list'}">${icon('list')}</button><button type="button" id="pf-view-grid" data-pf-action="view" data-value="grid" aria-label="Grid view" aria-pressed="${ui.view==='grid'}">${icon('grid')}</button></div></div></div>${ui.view==='grid'?cards:table}<div class="pf-collection-footer"><span>${example?'Illustrative watches, not recorded as your possessions.':'Values reflect your year, condition, box and papers.'}</span><span>All values in ${esc(state.currency)}</span></div></section><section class="pf-market-strip" aria-label="Market this week"><div class="pf-strip-intro"><p class="pf-micro">A wider perspective</p><h3>This week in watches.</h3><a class="pf-text-link" href="#market">View market ${icon('arrow')}</a></div>${model.catalogue().sort((a,b)=>b.changeWeek-a.changeWeek).slice(0,3).map(w=>`<a class="pf-strip-item" href="#watch/${encodeURIComponent(w.id)}"><small>${esc(w.brand)}</small><strong>${esc(w.model)}</strong>${change(w.changeWeek)}</a>`).join('')}</section>${footer()}`;
+    }
+    function home() {
+      if (!local && !root.WatchifyNative?.available() && !root.matchMedia?.('(max-width: 760px)').matches) return desktopHome();
+      const personal = model.collection();
+      const example = !local && personal.length === 0;
+      const entries = example ? exampleEntries() : personal;
+      const summary = model.summary(entries, ui.period);
+      const points = model.history({ entries, period: ui.period });
+      const pieces = entries.map(entry => {
+        const watch = model.quote(entry);
+        return { entry, watch, href: example ? '#watch/' + watch.id : '#collection/' + entry.id,
+          move: model.summary([entry], ui.period).changePercent };
+      }).sort((a, b) => b.watch.valueGBP - a.watch.valueGBP);
+      const scope = example ? 'Example collection' : local ? 'Local test collection' : 'Private collection';
+      const watchTitle = example ? 'Example watches' : 'Your watches';
+      const signedAmount = (summary.changeGBP < 0 ? '−' : '+') + money(Math.abs(summary.changeGBP));
+      const rows = pieces.map(({ entry, watch, href, move }) => `
+        <li><a class="pf-piece" href="${esc(href)}">
+          <span class="pf-piece-photo"><img src="${esc(photoURL(entry.image || watch.image))}" alt="" width="54" height="64" loading="lazy"></span>
+          <span class="pf-piece-name"><small>${esc(watch.brand)}</small><strong>${esc(watch.model)}</strong><span>${esc(watch.reference)}</span></span>
+          <span class="pf-piece-price"><strong>${esc(money(watch.valueGBP))}</strong>${change(move)}</span>
+        </a></li>`).join('');
+      const cards = pieces.map(({ entry, watch, href, move }) => `
+        <a class="pf-watch-card" href="${esc(href)}">
+          <div class="pf-watch-card-image"><img src="${esc(photoURL(entry.image || watch.image))}" alt="" width="240" height="220" loading="lazy"><span class="pf-card-year">${entry.year}</span></div>
+          <div class="pf-watch-card-body"><p class="pf-micro">${esc(watch.brand)}</p><h3>${esc(watch.model)}</h3>
+            <p class="pf-watch-card-ref">${esc(watch.reference)}</p><div class="pf-watch-card-value"><span>${esc(money(watch.valueGBP))}</span>${change(move)}</div></div>
+        </a>`).join('');
+      return `<div class="pf-collector">
+        <section class="pf-ledger-hero" aria-label="Collection value">
+          <div class="pf-ledger-cover"><div class="pf-ledger-heading">
+            <p class="pf-ledger-context">${esc(scope)} <span>·</span> ${entries.length} ${entries.length === 1 ? 'watch' : 'watches'}</p>
+            <h1>Your collection</h1>
+            <div class="pf-ledger-value" aria-label="Estimated collection value">${esc(money(summary.valueGBP))}</div>
+            <div class="pf-ledger-move">${change(summary.changePercent)} <span>${esc(signedAmount)} over ${periodLabel(ui.period)}</span></div>
+          </div></div>
+          ${entries.length ? `<div class="pf-ledger-history">
+            <div class="pf-ledger-chart-heading"><h2>Value history</h2>${periodControls()}</div>
+            ${chart(points, 'Collection value over ' + periodLabel(ui.period))}
+            <div class="pf-ledger-range"><span>Estimated range</span><strong>${esc(money(summary.lowGBP))} – ${esc(money(summary.highGBP))}</strong></div>
+          </div>` : ''}
+          <button type="button" class="pf-ledger-source" data-pf-action="data-info">${icon('info')}Illustrative prices · ${dateLabel(modelAPI.AS_OF)}</button>
+        </section>
+        ${example ? `<div class="pf-example-bar"><span>These sample watches let you explore an example portfolio.</span><a href="#add">Start your collection ${icon('arrow','small')}</a></div>` : ''}
+        <section class="pf-ledger-collection" aria-labelledby="pf-collection-title">
+          <div class="pf-section-heading"><h2 id="pf-collection-title">${watchTitle}</h2><div class="pf-section-tools">
+            <div class="pf-view-switch" role="group" aria-label="Collection layout">
+              ${['list','grid'].map(mode => `<button type="button" id="pf-view-${mode}" data-pf-action="view" data-value="${mode}" aria-label="${mode === 'list' ? 'List view' : 'Grid view'}" aria-pressed="${ui.view === mode}">${icon(mode)}</button>`).join('')}
+            </div><a href="#add" class="pf-icon-button pf-add-piece" aria-label="Add a watch">${icon('plus')}</a>
+          </div></div>
+          ${entries.length ? ui.view === 'grid' ? `<div class="pf-collection-grid">${cards}</div>` : `<ul class="pf-piece-list">${rows}</ul>` : empty('Add your first watch', 'Choose its reference, year, set and condition to see an estimate.', '<a class="pf-btn pf-btn-primary" href="#add">Add a watch</a>')}
+          ${!example && entries.length ? `<div class="pf-collection-footer"><a class="pf-text-link" href="#analytics">Collection analytics ${icon('arrow')}</a><button class="pf-text-link" type="button" data-pf-action="export">${icon('download')}Export CSV</button></div>` : ''}
+        </section>${footer()}</div>`;
     }
     function purchasePanel(entry,price) {
       if(!entry)return '';
@@ -138,28 +202,35 @@
       const price=model.quote(current), summary=model.summary([current],ui.period), points=model.history({entries:[current],period:ui.period});
       const best=Math.max(...price.regions.map(r=>r.valueGBP));
       const followed=model.following().includes(w.id);
-      return `<a class="pf-back-link" href="${isCollection?'#portfolio':'#market'}">${icon('back')} ${isCollection?'Your collection':'Market overview'}</a><div class="pf-detail-layout"><div class="pf-detail-photo-col"><div class="pf-detail-image"><span class="pf-detail-image-label">${entry?.image?'Your photograph':'Reference photograph'}</span><img src="${esc(entry?.image||w.image)}" alt="${esc(w.brand+' '+w.model)}" width="500" height="580"><div class="pf-detail-image-bottom"><span>${esc(w.brand)}</span><span>${esc(w.reference)}</span></div></div><div class="pf-detail-actions">${entry?`<button type="button" class="pf-btn pf-btn-outline" data-pf-action="remove-watch" data-id="${esc(entry.id)}">${icon('trash')} Remove from collection</button>`:`<a href="#add/${encodeURIComponent(w.id)}" class="pf-btn pf-btn-primary">${icon('plus')} Add to collection</a>`}<button type="button" class="pf-btn pf-btn-outline" data-pf-action="follow" data-id="${esc(w.id)}" aria-pressed="${followed}">${icon(followed?'check':'bookmark')} ${followed?'Following this reference':'Follow this reference'}</button></div><section class="pf-panel pf-detail-specs"><h2>${entry?'Your watch':'Reference details'}</h2><dl class="pf-dl"><div><dt>Reference</dt><dd>${esc(w.reference)}</dd></div><div><dt>Year</dt><dd>${current.year}</dd></div><div><dt>Box & papers</dt><dd>${esc(setLabel(current.set))}</dd></div><div><dt>Condition</dt><dd>${esc(current.condition)}</dd></div>${entry?.serial?`<div><dt>Serial · private</dt><dd>${esc(entry.serial)}</dd></div>`:''}${entry?.serviceHistory?`<div><dt>Service history</dt><dd class="pf-service-text">${esc(entry.serviceHistory)}</dd></div>`:''}</dl></section></div><div class="pf-detail-main"><p class="pf-detail-watch-brand">${esc(w.brand)}</p><h1 class="pf-detail-name">${esc(w.model)}</h1><p class="pf-detail-reference">Reference ${esc(w.reference)} · ${current.year}</p><div class="pf-detail-tags"><span class="pf-pill">${esc(setLabel(current.set))}</span><span class="pf-pill">${esc(current.condition)}</span>${owned(w.id)?'<span class="pf-pill pf-pill-gold">In your collection</span>':''}</div><div class="pf-detail-price-header"><div><p class="pf-value-label">Illustrative market value</p><button type="button" class="pf-detail-price pf-value-explain" data-pf-action="valuation-info" data-id="${esc(w.id)}" data-entry="${esc(entry?.id||'')}" aria-label="How the ${esc(w.model)} estimate was set">${money(price.valueGBP)}${icon('info')}</button><p class="pf-detail-range">Range ${money(price.lowGBP)} – ${money(price.highGBP)}</p></div><div>${change(summary.changePercent)}<span class="pf-row-sub">over ${periodLabel(ui.period)}</span></div></div>${purchasePanel(entry,price)}${tradingLink(w.id)}<section class="pf-panel pf-detail-chart"><div class="pf-panel-heading"><h2>Price history</h2>${periodControls()}</div>${chart(points,w.brand+' '+w.model+' price history')}</section><section class="pf-region-section"><div class="pf-region-heading"><h2>A view across markets</h2><span>All prices in ${esc(state.currency)}</span></div><div class="pf-regions">${price.regions.map(r=>`<div class="pf-region-card ${r.valueGBP===best?'is-best':''}"><div class="pf-region-country"><span>${esc(r.name)}</span>${r.valueGBP===best?'<span class="pf-tag">Highest</span>':''}</div><strong>${money(r.valueGBP)}</strong><p>${r.id==='uk'?'UK baseline':`<span class="${r.premiumPercent>=0?'pf-positive':'pf-negative'}">${r.premiumPercent>=0?'+':'−'}${Math.abs(r.premiumPercent)}%</span> vs UK`}</p></div>`).join('')}</div>${sourceNote()}</section><div class="pf-button-row"><button class="pf-btn pf-btn-quiet" data-pf-action="new-rule" data-id="${esc(w.id)}" type="button">${icon('bell')} Create a price alert ${icon('arrow','small')}</button></div></div></div>${footer()}`;
+      return `<a class="pf-back-link" href="${isCollection?'#portfolio':'#market'}">${icon('back')} ${isCollection?'Your collection':'Market overview'}</a><div class="pf-detail-layout"><div class="pf-detail-photo-col"><button type="button" class="pf-detail-image" data-pf-action="view-photo" data-id="${esc(w.id)}" data-entry="${esc(entry?.id||'')}" aria-label="View full photograph of ${esc(w.brand+' '+w.model)}"><span class="pf-detail-image-label">${entry?.image?'Your photograph':'Reference photograph'}</span><img src="${esc(photoURL(entry?.image||w.image))}" alt="${esc(w.brand+' '+w.model)}" width="500" height="580"><div class="pf-detail-image-bottom"><span>${esc(w.brand)}</span><span>${esc(w.reference)}</span></div><span class="pf-photo-zoom">${icon('search')}</span></button><div class="pf-detail-actions">${entry?`<a class="pf-btn pf-btn-primary" href="#edit/${esc(entry.id)}">Edit watch</a>`:`<a href="#add/${encodeURIComponent(w.id)}" class="pf-btn pf-btn-primary">${icon('plus')} Add to collection</a>`}<button type="button" class="pf-btn pf-btn-outline" data-pf-action="follow" data-id="${esc(w.id)}" aria-pressed="${followed}">${icon(followed?'check':'bookmark')} ${followed?'Following':'Follow reference'}</button></div><section class="pf-panel pf-detail-specs"><h2>${entry?'Your watch':'Reference details'}</h2><dl class="pf-dl"><div><dt>Reference</dt><dd>${esc(w.reference)}</dd></div><div><dt>Year</dt><dd>${current.year}</dd></div><div><dt>Box & papers</dt><dd>${esc(setLabel(current.set))}</dd></div><div><dt>Condition</dt><dd>${esc(current.condition)}</dd></div>${entry?.serial?`<div><dt>Serial · private</dt><dd>${esc(entry.serial)}</dd></div>`:''}${entry?.serviceHistory?`<div><dt>Service history</dt><dd class="pf-service-text">${esc(entry.serviceHistory)}</dd></div>`:''}</dl>${entry?`<button type="button" class="pf-text-link pf-remove-watch" data-pf-action="remove-watch" data-id="${esc(entry.id)}">${icon('trash')} Remove from collection</button>`:''}</section></div><div class="pf-detail-main"><div class="pf-detail-identity"><p class="pf-detail-watch-brand">${esc(w.brand)}</p><h1 class="pf-detail-name">${esc(w.model)}</h1><p class="pf-detail-reference">Reference ${esc(w.reference)} · ${current.year}</p><div class="pf-detail-tags"><span class="pf-pill">${esc(setLabel(current.set))}</span><span class="pf-pill">${esc(current.condition)}</span>${owned(w.id)?'<span class="pf-pill pf-pill-gold">In your collection</span>':''}</div></div><div class="pf-detail-price-header"><div><p class="pf-value-label">Illustrative market value</p><button type="button" class="pf-detail-price pf-value-explain" data-pf-action="valuation-info" data-id="${esc(w.id)}" data-entry="${esc(entry?.id||'')}" aria-label="How the ${esc(w.model)} estimate was set">${money(price.valueGBP)}${icon('info')}</button><p class="pf-detail-range">Range ${money(price.lowGBP)} – ${money(price.highGBP)}</p><p class="pf-detail-date">${esc(dateLabel(price.asOf))} · Sample estimate</p></div><div>${change(summary.changePercent)}<span class="pf-row-sub">over ${periodLabel(ui.period)}</span></div></div><section class="pf-panel pf-detail-chart"><div class="pf-panel-heading"><h2>Price history</h2>${periodControls()}</div>${chart(points,w.brand+' '+w.model+' price history')}</section>${purchasePanel(entry,price)}${tradingLink(w.id)}<section class="pf-region-section"><div class="pf-region-heading"><h2>A view across markets</h2><span>All prices in ${esc(state.currency)}</span></div><div class="pf-regions">${price.regions.map(r=>`<div class="pf-region-card ${r.valueGBP===best?'is-best':''}"><div class="pf-region-country"><span>${esc(r.name)}</span>${r.valueGBP===best?'<span class="pf-tag">Highest</span>':''}</div><strong>${money(r.valueGBP)}</strong><p>${r.id==='uk'?'UK baseline':`<span class="${r.premiumPercent>=0?'pf-positive':'pf-negative'}">${r.premiumPercent>=0?'+':'−'}${Math.abs(r.premiumPercent)}%</span> vs UK`}</p></div>`).join('')}</div>${sourceNote()}</section><div class="pf-button-row"><button class="pf-btn pf-btn-quiet" data-pf-action="new-rule" data-id="${esc(w.id)}" type="button">${icon('bell')} Create a price alert ${icon('arrow','small')}</button></div></div></div>${footer()}`;
     }
     function estimate() {
       const d=ui.draft;
       if(!d?.catalogueId) return `<div class="pf-panel pf-estimate-empty">${icon('watch','pf-empty-watch')}<h2>A little detail.<br>A clearer picture.</h2><p>Choose a reference to see its illustrative value, range and market context.</p></div>`;
       let q;
       try {q=model.quote({catalogueId:d.catalogueId,year:Number(d.year),set:d.set,condition:d.condition});}catch{return `<div class="pf-panel pf-estimate-empty">${icon('watch','pf-empty-watch')}<h2>Complete your watch details.</h2><p>Choose a valid year, condition and set to see the estimate.</p></div>`;}
-      return `<section class="pf-panel pf-estimate-card" aria-label="Your watch estimate"><div class="pf-estimate-image"><img src="${esc(d.image||q.image)}" alt="${esc(q.brand+' '+q.model)}" width="320" height="290"></div><div class="pf-estimate-body"><p class="pf-micro">Your value preview</p><h2>${esc(q.model)}</h2><p class="pf-estimate-ref">${esc(q.brand)} · ${esc(q.reference)}</p><p class="pf-estimate-price">${money(q.valueGBP)}</p><p class="pf-estimate-range">Range ${money(q.lowGBP)} – ${money(q.highGBP)}</p><div class="pf-estimate-details"><span class="pf-pill">${d.year}</span><span class="pf-pill">${esc(setLabel(d.set))}</span><span class="pf-pill">${esc(d.condition)}</span></div><p class="pf-estimate-source">Illustrative estimate · ${dateLabel(q.asOf)}<br>Sample data adjusted for the details you provide.</p></div></section>`;
+      return `<section class="pf-panel pf-estimate-card" aria-label="Your watch estimate"><div class="pf-estimate-image"><img src="${esc(photoURL(d.image||q.image))}" alt="${esc(q.brand+' '+q.model)}" width="320" height="290"></div><div class="pf-estimate-body"><p class="pf-micro">Your value preview</p><h2>${esc(q.model)}</h2><p class="pf-estimate-ref">${esc(q.brand)} · ${esc(q.reference)}</p><p class="pf-estimate-price">${money(q.valueGBP)}</p><p class="pf-estimate-range">Range ${money(q.lowGBP)} – ${money(q.highGBP)}</p><div class="pf-estimate-details"><span class="pf-pill">${d.year}</span><span class="pf-pill">${esc(setLabel(d.set))}</span><span class="pf-pill">${esc(d.condition)}</span></div><p class="pf-estimate-source">Illustrative estimate · ${dateLabel(q.asOf)}<br>Sample data adjusted for the details you provide.</p></div></section>`;
     }
     function addPage(id) {
-      if(!ui.draft) ui.draft=defaultDraft(id);
+      if(!ui.draft) return notFound();
       const d=ui.draft;
-      return pageHeading('Build your collection','Every watch has its place.','Four details are all you need. Photographs and personal notes are optional.')+
-      `<div class="pf-add-layout"><form id="pf-add-form" class="pf-panel pf-add-form"><p class="pf-form-intro">YOUR WATCH · YOUR PRIVATE COLLECTION</p><div class="pf-form-step"><span class="pf-step-number">1</span><div class="pf-step-body"><label class="pf-field-label" for="pf-reference-input">Watch reference</label><div class="pf-reference-input">${icon('search')}<input id="pf-reference-input" name="reference" type="search" role="combobox" aria-autocomplete="list" aria-controls="pf-reference-options" aria-expanded="false" placeholder="Search a reference, brand or model" autocomplete="off" maxlength="120" value="${esc(d.search)}" required><div id="pf-reference-options" class="pf-reference-list" role="listbox" aria-label="Matching references" hidden></div></div><p class="pf-field-help">Choose from the eight references in this preview catalogue.</p></div></div><div class="pf-form-step"><span class="pf-step-number">2</span><div class="pf-step-body"><label class="pf-field-label" for="pf-watch-year">Year of manufacture</label><select id="pf-watch-year" name="year">${Array.from({length:new Date().getFullYear()-1899},(_,i)=>new Date().getFullYear()-i).map(y=>`<option value="${y}" ${Number(d.year)===y?'selected':''}>${y}</option>`).join('')}</select></div></div><div class="pf-form-step"><span class="pf-step-number">3</span><fieldset class="pf-step-body"><legend class="pf-field-label">Box & papers</legend><div class="pf-segmented">${[['full','Full set'],['papers','Papers only'],['watch','Watch only']].map(([v,label])=>`<label class="pf-choice"><input type="radio" name="set" value="${v}" ${d.set===v?'checked':''} required><span>${label}</span></label>`).join('')}</div></fieldset></div><div class="pf-form-step"><span class="pf-step-number">4</span><fieldset class="pf-step-body"><legend class="pf-field-label">Condition</legend><div class="pf-segmented">${['Unworn','Excellent','Good'].map(v=>`<label class="pf-choice"><input type="radio" name="condition" value="${v}" ${d.condition===v?'checked':''} required><span>${v}</span></label>`).join('')}</div><p class="pf-field-help">Your own assessment. No photo analysis is required.</p></fieldset></div><details class="pf-optional"><summary><span>Purchase, photograph & personal details <small>· Optional</small></span>${icon('plus')}</summary><div class="pf-optional-fields"><div class="pf-purchase-fields"><label for="pf-watch-paid">Purchase price · GBP<input id="pf-watch-paid" name="purchasePriceGBP" type="number" inputmode="decimal" min="0" max="100000000" step="0.01" value="${esc(d.purchasePriceGBP)}" placeholder="Optional"></label><label for="pf-watch-purchase-date">Purchase month<input id="pf-watch-purchase-date" name="purchaseDate" type="month" min="1900-01" max="${new Date().toISOString().slice(0,7)}" value="${esc(d.purchaseDate)}"></label></div><p class="pf-field-help">Only pieces with a purchase price are included in gain comparisons. Leave it blank if unknown.</p><div><label class="pf-field-label" for="pf-watch-photo">Watch photograph</label><input id="pf-watch-photo" type="file" accept="image/jpeg,image/png,image/webp" class="sr-only"><div id="pf-photo-preview">${photoPreview()}</div></div><label for="pf-watch-serial">Serial number<input id="pf-watch-serial" name="serial" maxlength="120" value="${esc(d.serial)}" placeholder="Only visible in your private collection" autocomplete="off"></label><label for="pf-watch-service">Service history<textarea id="pf-watch-service" name="serviceHistory" maxlength="2000" rows="3" placeholder="Dates, notes and details you would like to keep">${esc(d.serviceHistory)}</textarea></label></div></details><div class="pf-add-submit"><p class="pf-form-error" id="pf-add-error" role="alert"></p><button id="pf-add-submit" type="submit" class="pf-btn pf-btn-primary" ${ui.uploadBusy?'disabled':''}>${icon('plus')} Add to collection</button><p>${preview?'Saved privately to your Watchify workspace.':'Local demonstration · changes last for this page session.'}</p></div></form><aside class="pf-add-preview"><div id="pf-estimate">${estimate()}</div><div class="pf-add-private">${icon('shield')}<div><strong>For your eyes, and your collection.</strong><p>Your watches, photographs and personal notes are private to your account.</p></div></div></aside></div>${footer()}`;
+      return pageHeading('',d.entryId?'Edit watch':'Add a watch','',d.entryId?`<a class="pf-text-link" href="#collection/${esc(d.entryId)}">Cancel</a>`:'')+
+      `<div class="pf-add-layout"><form id="pf-add-form" class="pf-panel pf-add-form"><div class="pf-form-step"><span class="pf-step-number">1</span><div class="pf-step-body"><label class="pf-field-label" for="pf-reference-input">Watch reference</label><div class="pf-reference-input">${icon('search')}<input id="pf-reference-input" name="reference" type="search" role="combobox" aria-autocomplete="list" aria-controls="pf-reference-options" aria-expanded="false" placeholder="Search a reference, brand or model" autocomplete="off" maxlength="120" value="${esc(d.search)}" required><div id="pf-reference-options" class="pf-reference-list" role="listbox" aria-label="Matching references" hidden></div></div><p class="pf-field-help">Search by brand, model or reference.</p></div></div><div class="pf-form-step"><span class="pf-step-number">2</span><div class="pf-step-body"><label class="pf-field-label" for="pf-watch-year">Year of manufacture</label><select id="pf-watch-year" name="year">${Array.from({length:new Date().getFullYear()-1899},(_,i)=>new Date().getFullYear()-i).map(y=>`<option value="${y}" ${Number(d.year)===y?'selected':''}>${y}</option>`).join('')}</select></div></div><div class="pf-form-step"><span class="pf-step-number">3</span><fieldset class="pf-step-body"><legend class="pf-field-label">Box & papers</legend><div class="pf-segmented">${[['full','Full set'],['papers','Papers only'],['watch','Watch only']].map(([v,label])=>`<label class="pf-choice"><input type="radio" name="set" value="${v}" ${d.set===v?'checked':''} required><span>${label}</span></label>`).join('')}</div></fieldset></div><div class="pf-form-step"><span class="pf-step-number">4</span><fieldset class="pf-step-body"><legend class="pf-field-label">Condition</legend><div class="pf-segmented">${['Unworn','Excellent','Good'].map(v=>`<label class="pf-choice"><input type="radio" name="condition" value="${v}" ${d.condition===v?'checked':''} required><span>${v}</span></label>`).join('')}</div><p class="pf-field-help"></p></fieldset></div><div class="pf-inline-estimate" id="pf-inline-estimate" aria-live="polite">${inlineEstimate()}</div><details class="pf-optional"><summary><span>Purchase, photograph & personal details <small>· Optional</small></span>${icon('plus')}</summary><div class="pf-optional-fields"><div class="pf-purchase-fields"><label for="pf-watch-paid">Purchase price · GBP<input id="pf-watch-paid" name="purchasePriceGBP" type="number" inputmode="decimal" min="0" max="100000000" step="0.01" value="${esc(d.purchasePriceGBP)}" placeholder="Optional"></label><label for="pf-watch-purchase-date">Purchase month<input id="pf-watch-purchase-date" name="purchaseDate" type="month" min="1900-01" max="${new Date().toISOString().slice(0,7)}" value="${esc(d.purchaseDate)}"></label></div><p class="pf-field-help">Only pieces with a purchase price are included in gain comparisons. Leave it blank if unknown.</p><div><label class="pf-field-label" for="pf-watch-photo">Watch photograph</label><input id="pf-watch-photo" type="file" accept="image/jpeg,image/png,image/webp" class="sr-only"><div id="pf-photo-preview">${photoPreview()}</div></div><label for="pf-watch-serial">Serial number<input id="pf-watch-serial" name="serial" maxlength="120" value="${esc(d.serial)}" placeholder="Only visible in your private collection" autocomplete="off"></label><label for="pf-watch-service">Service history<textarea id="pf-watch-service" name="serviceHistory" maxlength="2000" rows="3" placeholder="Dates, notes and details you would like to keep">${esc(d.serviceHistory)}</textarea></label></div></details><div class="pf-add-submit"><p class="pf-form-error" id="pf-add-error" role="alert"></p><button id="pf-add-submit" type="submit" class="pf-btn pf-btn-primary" ${ui.uploadBusy?'disabled':''}>${icon(d.entryId?'check':'plus')} ${d.entryId?'Save changes':'Add to collection'}</button><p>${local?'Saved on this iPhone.':preview?'Saved privately to your Watchify workspace.':'Local demonstration · changes last for this page session.'}</p></div></form><aside class="pf-add-preview"><div id="pf-estimate">${estimate()}</div><div class="pf-add-private">${icon('shield')}<div><strong>For your eyes, and your collection.</strong><p>${local?'Your photographs and notes stay on this iPhone.':'Your watches, photographs and personal notes are private to your account.'}</p></div></div></aside></div>${footer()}`;
+    }
+    function inlineEstimate() {
+      const d = ui.draft;
+      if (!d?.catalogueId) return '';
+      const quote = model.quote({ catalogueId: d.catalogueId, year: d.year, set: d.set, condition: d.condition });
+      return `<img src="${esc(photoURL(d.image || quote.image))}" alt=""><div><small>Estimated value</small>
+        <strong>${esc(money(quote.valueGBP))}</strong><span>${money(quote.lowGBP)} – ${money(quote.highGBP)}</span></div>`;
     }
     function photoPreview() {
       return ui.draft?.image?`<div class="pf-upload-preview"><img src="${esc(ui.draft.image)}" alt="Your selected watch photograph" width="52" height="58"><span>Photograph ready</span><button type="button" class="pf-icon-button" data-pf-action="remove-photo" aria-label="Remove photograph">${icon('close')}</button></div>`:`<button type="button" class="pf-upload-zone" data-pf-action="choose-photo" ${ui.uploadBusy?'disabled':''}>${icon('camera')}<span>${ui.uploadBusy?'Preparing your photograph…':'Add a photograph'}</span><small>JPG, PNG or WebP · up to 8 MB</small></button>`;
     }
     function settings() {
       const p=model.preferences();
-      return pageHeading('Your account','A space of your own.','Manage your profile, preferences and private collection data.')+
-      `<div class="pf-settings-layout"><form id="pf-profile-form" class="pf-panel pf-settings-section"><h2>Personal details</h2><p>The name shown in your private Watchify workspace.</p><div class="pf-settings-fields"><label>Display name<input id="pf-display-name" name="nickname" maxlength="60" required value="${esc(state.member.profile.nickname)}" autocomplete="nickname"></label><label>Display currency<select name="currency">${['GBP','USD','EUR'].map(c=>`<option value="${c}" ${state.currency===c?'selected':''}>${c}</option>`).join('')}</select></label></div><div class="pf-button-row"><button type="submit" class="pf-btn pf-btn-primary">Save preferences ${icon('check')}</button></div><p class="pf-muted-note">Currency conversions use illustrative fixed rates in this preview.</p></form><section class="pf-panel pf-settings-section"><h2>Your alerts</h2><p>Choose what appears in your Watchify alert feed.</p><div class="pf-setting-row"><div><strong>Price and market alerts</strong><p>Show alerts from your price rules and the references you follow.</p></div><label class="pf-switch"><input type="checkbox" id="pf-price-alerts" aria-label="Price and market alerts" ${p.priceAlerts?'checked':''}></label></div><div class="pf-setting-row"><div><strong>Weekly collection digest</strong><p>Show a weekly overview in your Alerts feed, based on the dated sample market snapshot.</p></div><label class="pf-switch"><input type="checkbox" id="pf-weekly-digest" aria-label="Weekly collection digest" ${p.weeklyDigest?'checked':''}></label></div><div class="pf-setting-row"><div><strong>Email delivery</strong><p>This preview shows your digest inside Watchify. Weekly email delivery is not connected.</p></div><span class="pf-pill">Not connected</span></div></section><section class="pf-panel pf-settings-section"><h2>Account & privacy</h2>${preview?`<div class="pf-account-body">${preview.securityPage()}</div><div class="pf-button-row"><button class="pf-btn pf-btn-outline" data-pf-action="sign-out" type="button">Sign out</button></div>`:'<p>You are viewing the local development preview. The published site uses private Supabase accounts and cloud saving.</p>'}<div class="pf-setting-row"><div><strong>Export your collection</strong><p>Download a CSV of your own watches and their illustrative valuations.</p></div><button type="button" class="pf-btn pf-btn-outline pf-btn-small" data-pf-action="export">${icon('download')} Export</button></div></section></div>${footer()}`;
+      return pageHeading('','Settings','')+
+      `<div class="pf-settings-layout"><form id="pf-profile-form" class="pf-panel pf-settings-section"><h2>Personal details</h2><p>The name shown in your private Watchify workspace.</p><div class="pf-settings-fields"><label>Display name<input id="pf-display-name" name="nickname" maxlength="60" required value="${esc(state.member.profile.nickname)}" autocomplete="nickname"></label><label>Display currency<select name="currency">${['GBP','USD','EUR'].map(c=>`<option value="${c}" ${state.currency===c?'selected':''}>${c}</option>`).join('')}</select></label></div><div class="pf-button-row"><button type="submit" class="pf-btn pf-btn-primary">Save preferences ${icon('check')}</button></div><p class="pf-muted-note">Currency conversions use illustrative fixed rates in this preview.</p></form><section class="pf-panel pf-settings-section"><h2>Your alerts</h2><p>Choose what appears in your Watchify alert feed.</p><div class="pf-setting-row"><div><strong>Price and market alerts</strong><p>Show alerts from your price rules and the references you follow.</p></div><label class="pf-switch"><input type="checkbox" id="pf-price-alerts" aria-label="Price and market alerts" ${p.priceAlerts?'checked':''}></label></div><div class="pf-setting-row"><div><strong>Weekly collection digest</strong><p>Show a weekly overview in your Alerts feed, based on the dated sample market snapshot.</p></div><label class="pf-switch"><input type="checkbox" id="pf-weekly-digest" aria-label="Weekly collection digest" ${p.weeklyDigest?'checked':''}></label></div><div class="pf-setting-row"><div><strong>Email delivery</strong><p>Weekly digests appear in your feed.</p></div>${local?'<button type="button" class="pf-text-link" data-pf-action="digest-preview">Preview email</button>':'<span class="pf-pill">In-app only</span>'}</div></section><section class="pf-panel pf-settings-section"><h2>Account & privacy</h2>${preview?`<div class="pf-account-body">${preview.securityPage()}</div><div class="pf-button-row"><button class="pf-btn pf-btn-outline" data-pf-action="sign-out" type="button">Sign out</button></div>`:local ? '<p>Your test collection, photographs and preferences are saved on this iPhone.</p><button type="button" class="pf-text-link" data-pf-action="reset-local">Restore sample collection</button>' : '<p>You are viewing the local development preview.</p>'}<div class="pf-setting-row"><div><strong>Export your collection</strong><p>Download a CSV of your own watches and their illustrative valuations.</p></div><button type="button" class="pf-btn pf-btn-outline pf-btn-small" data-pf-action="export">${icon('download')} Export</button></div></section></div>${footer()}`;
     }
     const notFound=()=>pageHeading('Your Watchify','A different direction.','This page is not part of the collection experience.')+empty('Your collection is right here.','Continue to your portfolio, or explore the market.',`<a class="pf-btn pf-btn-primary" href="#portfolio">Open your portfolio ${icon('arrow')}</a>`)+footer();
     const context=()=>({model,analytics,state,ui,money,moneyExact,esc,icon,change,spark,watchCell,pageHeading,footer,empty,dateLabel,periodControls});
@@ -174,8 +245,14 @@
         if(id==='trading'&&model.find(selection))ui.analyticsWatch=selection;
         if(id==='indices'&&model.catalogue().some(w=>w.brand===selection))ui.analyticsIndex=selection;
       }
-      if(current!=='add' && previousRoute==='add'){uploadGeneration++;ui.uploadBusy=false;}
-      if(current==='add'&&(previousRoute!=='add'||path!==previousPath))ui.draft=defaultDraft(id);
+      if (path !== previousPath && (isWatchForm(previousRoute) || isWatchForm(current))) {
+        uploadGeneration++; ui.uploadBusy = false; ui.draft = null;
+        if (current === 'add') ui.draft = defaultDraft(id);
+        if (current === 'edit') {
+          const entry = model.collection().find(item => item.id === id);
+          if (entry) ui.draft = { ...defaultDraft(entry.catalogueId), ...entry, entryId: entry.id, purchasePriceGBP: entry.purchasePriceGBP ?? '', purchaseDate: entry.purchaseDate || '' };
+        }
+      }
       previousRoute=current;previousPath=path;
       document.body.classList.add('pf-app');
       header();
@@ -184,12 +261,12 @@
       else if(page==='market')content=root.WatchifyPortfolioViews.market(context());
       else if(page==='analytics')content=root.WatchifyAnalyticsViews.page(context());
       else if(page==='watch'||page==='collection')content=detail(id,page==='collection');
-      else if(page==='add')content=addPage(id);
+      else if(isWatchForm(page))content=addPage(id);
       else if(page==='alerts')content=root.WatchifyPortfolioViews.alerts(context());
       else if(page==='settings'||(page==='account'&&(!id||id==='security')))content=settings();
       else content=notFound();
       $('#main').innerHTML=`<div class="pf-page">${content}</div>`;
-      document.title=`${({portfolio:'Your collection',market:'Market',analytics:'Analytics',watch:'Watch value',collection:'Your watch',add:'Add a watch',alerts:'Alerts',settings:'Your account'})[current]||'Your collection'} — Watchify`;
+      document.title=`${({portfolio:'Your collection',market:'Market',analytics:'Analytics',watch:'Watch value',collection:'Your watch',add:'Add a watch',edit:'Edit watch',alerts:'Alerts',settings:'Your account'})[current]||'Your collection'} — Watchify`;
       if(navigation){window.scrollTo({top:0,behavior:'instant'});$('#main').focus({preventScroll:true});}
       else if(activeId){document.getElementById(activeId)?.focus({preventScroll:true});}
     }
@@ -276,13 +353,17 @@
       }catch(error){try{assertActive();if(generation===reportGeneration&&error?.code!=='DOWNLOAD_CANCELLED')fail(error);}catch{}}
       finally{ui.exportBusy=false;}
     }
-    function updateEstimate(){const el=$('#pf-estimate');if(el)el.innerHTML=estimate();}
+    function updateEstimate(){
+      const panel = $('#pf-estimate'), inline = $('#pf-inline-estimate');
+      if (panel) panel.innerHTML = estimate();
+      if (inline) inline.innerHTML = inlineEstimate();
+    }
     function showSuggestions(query) {
       const el=$('#pf-reference-options'),input=$('#pf-reference-input');if(!el||!input)return;
       const q=query.trim().toLowerCase();
       const matches=model.catalogue().filter(w=>[w.reference,w.brand,w.model].join(' ').toLowerCase().includes(q)).slice(0,8);
       ui.suggestionIndex=-1;input.removeAttribute('aria-activedescendant');input.setAttribute('aria-expanded','true');el.hidden=false;
-      el.innerHTML=matches.length?matches.map(w=>`<button type="button" class="pf-reference-option" role="option" aria-selected="false" id="pf-option-${esc(w.id)}" data-pf-action="select-reference" data-id="${esc(w.id)}"><span class="pf-thumb"><img src="${esc(w.image)}" alt="" width="34" height="41"></span><span><strong>${esc(w.brand+' '+w.model)}</strong><small>${esc(w.reference)}</small></span>${icon('chevron')}</button>`).join(''):'<p class="pf-reference-empty">No matching reference in this preview catalogue. Try Rolex, Cartier, Omega, Tudor or Audemars Piguet.</p>';
+      el.innerHTML=matches.length?matches.map(w=>`<button type="button" class="pf-reference-option" role="option" aria-selected="false" id="pf-option-${esc(w.id)}" data-pf-action="select-reference" data-id="${esc(w.id)}"><span class="pf-thumb"><img src="${esc(photoURL(w.image))}" alt="" width="34" height="41"></span><span><strong>${esc(w.brand+' '+w.model)}</strong><small>${esc(w.reference)}</small></span>${icon('chevron')}</button>`).join(''):'<p class="pf-reference-empty">No matching reference in this preview catalogue. Try Rolex, Cartier, Omega, Tudor or Audemars Piguet.</p>';
     }
     function selectReference(id) {
       const w=model.find(id);if(!w||!ui.draft)return;
@@ -293,7 +374,7 @@
     async function readPhoto(file) {
       if(!file||!ui.draft||ui.uploadBusy)return;
       assertActive();const generation=++uploadGeneration,draft=ui.draft;
-      const active=()=>{assertActive();if(generation!==uploadGeneration||ui.draft!==draft||route()[0]!=='add')throw new Error('The selected photograph is no longer active.');};
+      const active=()=>{assertActive();if(generation!==uploadGeneration||ui.draft!==draft||!isWatchForm(route()[0]))throw new Error('The selected photograph is no longer active.');};
       if(!['image/jpeg','image/png','image/webp'].includes(file.type)||file.size>8*1024*1024){throw new Error('Choose a JPG, PNG or WebP photograph up to 8 MB.');}
       ui.uploadBusy=true;$('#pf-photo-preview').innerHTML=photoPreview();$('#pf-add-submit').disabled=true;
       let url;
@@ -326,7 +407,7 @@
       line.setAttribute('x1',String(x));line.setAttribute('x2',String(x));dot.setAttribute('cx',String(x));dot.setAttribute('cy',String(y));$('#pf-chart-value').textContent=shortDate(p.date)+' · '+money(p.valueGBP);ui.chartIndex=i;
     }
     function fail(error) {if(error?.code==='AUTH_CHANGED'||error?.code==='AUTH_REQUIRED')return;toast(error?.message||'That change could not be completed. Please try again.');}
-    document.addEventListener('click',event=>{
+    document.addEventListener('click',async event=>{
       if(event.target.closest('.skip-link')){event.preventDefault();$('#main').focus();return;}
       const button=event.target.closest('[data-pf-action]');if(!button)return;
       const action=button.dataset.pfAction,id=button.dataset.id,value=button.dataset.value;
@@ -341,16 +422,36 @@
           case 'analytics-index':ui.analyticsIndex=model.catalogue().some(w=>w.brand===value)?value:'all';ui.analyticsTab='indices';render();break;
           case 'analytics-watch':if(model.find(value||id))ui.analyticsWatch=value||id;ui.analyticsTab='trading';render();break;
           case 'alert-tab':ui.alertTab=['all','unread','price','digest','market'].includes(value)?value:'all';render();break;
-          case 'follow':{const following=model.toggleFollow(id);render();toast(following?'Reference added to your following list.':'Reference removed from your following list.');break;}
-          case 'mark-read':model.markRead(id);render();break;
-          case 'mark-all-read':model.alerts().forEach(a=>model.markRead(a.id));render();toast('All alerts marked as read.');break;
+          case 'follow':{const following=await edit(()=>model.toggleFollow(id));render();toast(following?'Reference added to your following list.':'Reference removed from your following list.');break;}
+          case 'mark-read':await edit(()=>model.markRead(id));render();break;
+          case 'mark-all-read':await edit(()=>model.alerts().forEach(a=>model.markRead(a.id)));render();toast('All alerts marked as read.');break;
           case 'new-rule':ruleModal(id);break;
-          case 'remove-rule':model.removeRule(id);render();toast('Price alert removed.');break;
+          case 'remove-rule':await edit(()=>model.removeRule(id));render();toast('Price alert removed.');break;
           case 'select-reference':selectReference(id);break;
           case 'choose-photo':$('#pf-watch-photo')?.click();break;
           case 'remove-photo':uploadGeneration++;ui.uploadBusy=false;ui.draft.image='';$('#pf-photo-preview').innerHTML=photoPreview();$('#pf-watch-photo').value='';$('#pf-add-submit').disabled=false;updateEstimate();break;
           case 'remove-watch':{const e=model.collection().find(x=>x.id===id);if(!e)return;const w=model.find(e.catalogueId);modal('Remove this watch?',`<p>Remove your ${esc(w.brand+' '+w.model)} from this private collection? Its saved photograph and personal notes will also be removed.</p><div class="pf-button-row"><button class="pf-btn pf-btn-danger" type="button" data-pf-action="confirm-remove" data-id="${esc(id)}">Remove watch</button><button type="button" class="pf-btn pf-btn-outline" data-pf-action="close-modal">Keep watch</button></div>`);break;}
-          case 'confirm-remove':model.remove(id);closeModal();location.hash='portfolio';toast('Watch removed from your collection.');break;
+          case 'confirm-remove':await edit(()=>model.remove(id));closeModal();location.hash='portfolio';toast('Watch removed from your collection.');break;
+          case 'reset-local':
+            if(local) modal('Restore sample collection?', '<p>This replaces the watches, photos, follows and rules in this test collection with the three original sample watches.</p><div class="pf-button-row"><button type="button" class="pf-btn pf-btn-danger" data-pf-action="confirm-reset">Restore samples</button><button type="button" class="pf-btn pf-btn-outline" data-pf-action="close-modal">Cancel</button></div>');
+            break;
+          case 'confirm-reset':
+            if(local){await edit(local.seed);closeModal();location.hash='portfolio';toast('Sample collection restored.');}
+            break;
+          case 'digest-preview': {
+            if (!local) break;
+            const week = model.digest();
+            modal('Weekly collection digest', `<p>${esc(dateLabel(week.asOf))} · Email preview</p><h3>${esc(state.member.profile.nickname)}’s collection</h3><p>${week.watchCount} ${week.watchCount===1?'watch':'watches'} · ${esc(money(week.valueGBP))}</p><p>Weekly change ${change(week.changePercent)}</p><p>${week.topMover?'Largest move: '+esc(week.topMover.brand+' '+week.topMover.model)+' '+change(week.topMover.changePercent):'Add a watch to see its weekly movement.'}</p>`);
+            break;
+          }
+          case 'view-photo': {
+            const watch = model.find(id);
+            if (!watch) break;
+            const entry = model.collection().find(item => item.id === button.dataset.entry && item.catalogueId === id);
+            const title = watch.brand + ' ' + watch.model;
+            modal(title, `<figure class="pf-photo-sheet"><img src="${esc(photoURL(entry?.image || watch.image))}" alt="${esc(title)}"><figcaption>${entry?.image?'Your photograph':'Reference photograph'} · ${esc(watch.reference)}</figcaption></figure>`);
+            break;
+          }
           case 'data-info':dataInfo();break;
           case 'valuation-info':valuationInfo(id,button.dataset.entry);break;
           case 'purchase-info':purchaseModal(id);break;
@@ -373,11 +474,11 @@
         else if(target.id==='pf-watch-purchase-date')ui.draft.purchaseDate=target.value;
       }catch(error){fail(error);}
     });
-    document.addEventListener('change',event=>{
+    document.addEventListener('change',async event=>{
       const t=event.target;
       try {
         if(!t.closest('.pf-page,.pf-topbar'))return;assertActive();
-        if(t.id==='pf-currency'){state.currency=['GBP','USD','EUR'].includes(t.value)?t.value:'GBP';render();}
+        if(t.id==='pf-currency'){await edit(()=>{state.currency=['GBP','USD','EUR'].includes(t.value)?t.value:'GBP';});render();}
         else if(t.id==='pf-market-brand'){ui.marketBrand=t.value;render();}
         else if(t.id==='pf-market-period'){ui.marketPeriod=['week','month','year'].includes(t.value)?t.value:'week';render();}
         else if(t.id==='pf-analytics-watch'){if(model.find(t.value))ui.analyticsWatch=t.value;render();}
@@ -385,11 +486,11 @@
         else if(t.id==='pf-watch-year'){ui.draft.year=Number(t.value);updateEstimate();}
         else if(t.name==='set'||t.name==='condition'){ui.draft[t.name]=t.value;updateEstimate();}
         else if(t.id==='pf-watch-photo'){readPhoto(t.files?.[0]).catch(error=>{if($('#pf-add-error'))$('#pf-add-error').textContent=error.message;});}
-        else if(t.id==='pf-price-alerts'){model.preferences({priceAlerts:t.checked});header();toast(t.checked?'Price alerts are on.':'Price alerts are off.');}
-        else if(t.id==='pf-weekly-digest'){model.preferences({weeklyDigest:t.checked});header();toast(t.checked?'Weekly digest is in your feed.':'Weekly digest is off.');}
-      }catch(error){fail(error);}
+        else if(t.id==='pf-price-alerts'){await edit(()=>model.preferences({priceAlerts:t.checked}));header();toast(t.checked?'Price alerts are on.':'Price alerts are off.');}
+        else if(t.id==='pf-weekly-digest'){await edit(()=>model.preferences({weeklyDigest:t.checked}));header();toast(t.checked?'Weekly digest is in your feed.':'Weekly digest is off.');}
+      }catch(error){if(local)render();fail(error);}
     });
-    document.addEventListener('submit',event=>{
+    document.addEventListener('submit',async event=>{
       const form=event.target;if(!['pf-add-form','pf-rule-form','pf-profile-form','pf-purchase-form'].includes(form.id))return;
       event.preventDefault();
       try {
@@ -398,18 +499,20 @@
           if(ui.uploadBusy){$('#pf-add-error').textContent='Wait for your photograph to finish loading.';return;}
           if(!ui.draft.catalogueId){$('#pf-add-error').textContent='Choose a matching reference from the catalogue.';$('#pf-reference-input').focus();showSuggestions(ui.draft.search);return;}
           const paid=String(data.get('purchasePriceGBP')||'').trim();
-          const entry=model.add({catalogueId:ui.draft.catalogueId,year:Number(data.get('year')),set:data.get('set'),condition:data.get('condition'),image:ui.draft.image,serial:String(data.get('serial')||''),serviceHistory:String(data.get('serviceHistory')||''),purchasePriceGBP:paid===''?null:Number(paid),purchaseDate:String(data.get('purchaseDate')||'')});
-          ui.draft=null;uploadGeneration++;location.hash='collection/'+encodeURIComponent(entry.id);toast('Your watch has been added to your collection.');
+          const entryId=ui.draft.entryId;
+          const details={catalogueId:ui.draft.catalogueId,year:Number(data.get('year')),set:data.get('set'),condition:data.get('condition'),image:ui.draft.image,serial:String(data.get('serial')||''),serviceHistory:String(data.get('serviceHistory')||''),purchasePriceGBP:paid===''?null:Number(paid),purchaseDate:String(data.get('purchaseDate')||'')};
+          const entry=await edit(()=>entryId?model.update(entryId,details):model.add(details));
+          ui.draft=null;uploadGeneration++;location.hash='collection/'+encodeURIComponent(entry.id);toast(entryId?'Changes saved.':'Your watch has been added to your collection.');
         }else if(form.id==='pf-rule-form'){
-          model.addRule({catalogueId:data.get('catalogueId'),direction:data.get('direction'),targetGBP:Number(data.get('targetGBP'))});closeModal();if(route()[0]==='alerts')render();else location.hash='alerts';toast('Your price alert has been created.');
+          await edit(()=>model.addRule({catalogueId:data.get('catalogueId'),direction:data.get('direction'),targetGBP:Number(data.get('targetGBP'))}));closeModal();if(route()[0]==='alerts')render();else location.hash='alerts';toast('Your price alert has been created.');
         }else if(form.id==='pf-purchase-form'){
           const paid=String(data.get('purchasePriceGBP')||'').trim();
-          model.updatePurchase(String(data.get('entryId')),{purchasePriceGBP:paid===''?null:Number(paid),purchaseDate:String(data.get('purchaseDate')||'')});
+          await edit(()=>model.updatePurchase(String(data.get('entryId')),{purchasePriceGBP:paid===''?null:Number(paid),purchaseDate:String(data.get('purchaseDate')||'')}));
           closeModal();render();toast('Your purchase details have been updated.');
         }else{
           const nickname=String(data.get('nickname')||'').trim();
           if(!nickname||nickname.length>60){throw new Error('Enter a display name with 1 to 60 characters.');}
-          state.member.profile.nickname=nickname;state.currency=['GBP','USD','EUR'].includes(data.get('currency'))?data.get('currency'):'GBP';render();toast('Your preferences have been saved.');
+          await edit(()=>{state.member.profile.nickname=nickname;state.currency=['GBP','USD','EUR'].includes(data.get('currency'))?data.get('currency'):'GBP';});render();toast('Your preferences have been saved.');
         }
       }catch(error){
         const feedback=form.id==='pf-add-form'?$('#pf-add-error'):form.id==='pf-rule-form'?$('#pf-rule-error'):form.id==='pf-purchase-form'?$('#pf-purchase-error'):null;
@@ -437,21 +540,26 @@
         event.preventDefault();chartInspect((ui.chartIndex??chartPoints.length-1)+(event.key==='ArrowRight'?1:-1));
       }
     });
-    document.addEventListener('pointermove',event=>{
+    function inspectPointer(event) {
       const svg=event.target.closest('[data-pf-chart] svg');if(!svg||!chartGeometry)return;
       const r=svg.getBoundingClientRect(),g=chartGeometry,x=(event.clientX-r.left)/r.width*g.width;
       chartInspect(Math.round((x-g.left)/(g.width-g.left-g.right)*(chartPoints.length-1)));
-    });
+    }
+    document.addEventListener('pointerdown',inspectPointer);
+    document.addEventListener('pointermove',inspectPointer);
     $('#modal').addEventListener('click',event=>{
       if(event.target!==$('#modal'))return;const r=event.target.getBoundingClientRect();
       if(event.clientX<r.left||event.clientX>r.right||event.clientY<r.top||event.clientY>r.bottom)closeModal();
+    });
+    root.matchMedia?.('(max-width: 760px)').addEventListener?.('change', () => {
+      if (['', 'portfolio', 'home'].includes(route()[0]) && !$('#modal')?.open) render();
     });
     window.addEventListener('hashchange',()=>{try{closeModal();render({navigation:true});}catch(error){fail(error);}});
     window.addEventListener('pagehide',()=>{uploadGeneration++;reportGeneration++;ui.reportBusy=false;ui.exportBusy=false;clearTimeout(toastTimer);});
     render();
     if(preview)preview.startSync({
       canRefresh:()=>{
-        if(route()[0]==='add'||ui.uploadBusy||ui.reportBusy||ui.exportBusy||$('#modal')?.open||document.activeElement?.matches?.('input, textarea, select, [contenteditable="true"]'))return false;
+        if(isWatchForm(route()[0])||ui.uploadBusy||ui.reportBusy||ui.exportBusy||$('#modal')?.open||document.activeElement?.matches?.('input, textarea, select, [contenteditable="true"]'))return false;
         const profile=$('#pf-profile-form');
         if(profile){
           const name=profile.querySelector('[name="nickname"]'),currency=profile.querySelector('[name="currency"]');

@@ -9,7 +9,9 @@
   const failure = (code, message) => Object.assign(new Error(message), { code });
   const cancelled = () => failure('DOWNLOAD_CANCELLED', 'Sharing was cancelled. Your data is unchanged.');
   const handler = () => root.webkit?.messageHandlers?.watchifyDownload;
-  const available = () => root.location?.origin === ORIGIN && typeof handler()?.postMessage === 'function';
+  const available = () => (root.location?.origin === ORIGIN
+    || (root.location?.protocol === 'file:' && typeof root.webkit?.messageHandlers?.watchifyLocalWorkspace?.postMessage === 'function'))
+    && typeof handler()?.postMessage === 'function';
 
   function validate({ data, filename, mimeType } = {}) {
     if (!Object.hasOwn(limits, mimeType)) throw failure('DOWNLOAD_INVALID', 'This file format cannot be shared from Watchify.');

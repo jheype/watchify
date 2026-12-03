@@ -425,3 +425,22 @@ test('restored purchase fields use the same validation and do not allow a future
   assert.equal(later.add({ catalogueId: 'santos', purchaseDate: '2028-02' }).purchaseDate, '2028-02');
   assert.throws(() => later.add({ catalogueId: 'santos', purchaseDate: '2028-03' }), { code: 'PORTFOLIO_PURCHASE_DATE' });
 });
+
+test('editing an owned watch retains its identity and rejects an invalid replacement atomically', () => {
+  const state = {};
+  const portfolio = create({ state });
+  const entry = portfolio.add({ catalogueId: 'santos', purchasePriceGBP: 4500, serial: 'S-1' });
+  const updated = portfolio.update(entry.id, {
+    catalogueId: 'submariner', year: 2020, set: 'papers', condition: 'Good',
+    serial: 'S-2', serviceHistory: '2022 service', purchasePriceGBP: 7010.25, purchaseDate: '2022-06'
+  });
+  assert.equal(updated.id, entry.id);
+  assert.equal(updated.addedAt, entry.addedAt);
+  assert.equal(updated.serial, 'S-2');
+  assert.equal(updated.purchasePriceGBP, 7010.25);
+  assert.equal(state.portfolio.collection.length, 1);
+  assert.equal(state.portfolio.nextId, 2);
+  const saved = JSON.stringify(state.portfolio);
+  assert.throws(() => portfolio.update(entry.id, { catalogueId: 'santos', condition: 'Unknown' }));
+  assert.equal(JSON.stringify(state.portfolio), saved);
+});

@@ -1,19 +1,20 @@
 # Watchify for iPhone
 
-The iPhone app is written in Swift with SwiftUI and WebKit. It presents the same Watchify interface served at <https://watchify-azure.vercel.app/>. Native code provides the app lifecycle, navigation controls, connection handling and export sharing; the hosted interface provides the existing collection, market, Analytics, add-watch, alerts and account flows.
+Watchify is a collector portfolio with a SwiftUI shell and a shared WebKit interface. Debug runs entirely on the iPhone, including the first launch. Release opens the hosted Watchify account and its private Supabase workspace.
 
-The app uses the same Supabase account and private workspace as the website. Sign in with the same account on both devices. The app does not create a second catalogue, copy user data into an independent native database or store a service-role key. An Internet connection is needed for authentication and cloud synchronisation. An offline screen is a recovery state, not a promise of offline editing or background synchronisation.
+## Run locally on a Mac
 
-## Open and run
+1. Open `ios/Watchify/Watchify.xcodeproj` in Xcode 26 or later.
+2. Choose the **Watchify** scheme and an iPhone simulator, then press **⌘R**. No server, npm installation, account or API keys are needed. The default Run configuration is Debug.
+3. For a physical iPhone, select your team under **Watchify → Signing & Capabilities**, pair the phone and choose it as the run destination. The Debug bundle identifier is `com.jheype.watchify.local` so the test installation can coexist with Release.
+4. First launch seeds three watches. Add a reference, change its condition or attach a photo under **Edit watch**, then close and reopen the app. Collection, photos, costs, follows, alerts, currency and display name are saved in a protected file on that device.
+5. In **Analytics**, compare the collection with the index, drill into a brand or share a valuation PDF. **Export CSV** is below the watches on Home. **Settings → Restore sample collection** restores the test holdings after confirmation. The in-app weekly digest and its email preview use the bundled market snapshot.
 
-1. Use a Mac with **Xcode 26 or newer** installed. Open `ios/Watchify/Watchify.xcodeproj` directly. No XcodeGen, CocoaPods or Swift package download is required.
-2. Select the shared **Watchify** scheme and an iPhone simulator, then choose **Product → Run**. The deployment target is iOS 17; building with a current iOS SDK does not require users to have iOS 26 installed.
-3. For a physical iPhone, select the **Watchify** app target, open **Signing & Capabilities**, and select your own Apple Developer team. Automatic signing is configured, but no team or signing identity is committed. Confirm that `com.jheype.watchify` is available to your team, or change the app and test bundle identifiers consistently before registering the app.
-4. Select your paired iPhone as the run destination and enable Developer Mode on the device if Xcode asks for it. Build and run from Xcode.
+The eight catalogue references, historical prices, regional comparisons, liquidity and alert examples are illustrative and dated. The local target makes no network requests. It does not send email or push notifications. Uninstalling the local app removes its saved test data.
 
-The native app starts at version **1.0**, build **1**. Web release numbers are independent: the app displays the deployed Watchify version, and compatible website updates become available to both surfaces. Changes to Swift code require a new iOS build.
+To exercise hosted accounts in a Debug build, add `-watchify-cloud` under **Edit Scheme → Run → Arguments** and relaunch from Xcode. Release always uses the hosted service. Local data stays separate from the account workspace.
 
-## What is shared
+## Hosted account mode
 
 | Area | Source of truth |
 | --- | --- |
@@ -37,9 +38,9 @@ The Xcode project uses synchronised source folders: new Swift files in the app/t
 
 ## Native boundaries
 
-Top-level web content is restricted to the canonical Watchify origin. App-bound domains and navigation checks work together; Supabase is reached by the website as an API subresource. App Transport Security remains at its HTTPS defaults, with no arbitrary-load exceptions. External destinations do not inherit the trusted app bridge.
+In hosted mode, top-level web content is restricted to the canonical Watchify origin. The Debug local view permits only its bundled entry point and uses an ephemeral WebKit data store. Its separate native workspace file is written atomically and checked against the expected revision. App-bound domains and navigation checks work together; Supabase is reached by the website as an API subresource. App Transport Security remains at its HTTPS defaults, with no arbitrary-load exceptions. External destinations do not inherit the trusted app bridge.
 
-The native download handler accepts only the explicit export protocol from the main Watchify frame. It validates names, supported content types, message sizes and file content before presenting a system share sheet. PDF and CSV exports are limited to 8 MiB; the Watchify recovery JSON envelope is limited to 32 MiB. It receives an export only when the user requests one; credentials and session tokens are not passed to Swift. Native export files use protected temporary storage and are removed when sharing finishes or is cancelled, with leftovers cleared on the next launch.
+The native download handler accepts the explicit export protocol from the selected trusted main frame. It validates names, supported content types, message sizes and file content before presenting a system share sheet. PDF and CSV exports are limited to 8 MiB; the Watchify recovery JSON envelope is limited to 32 MiB. It receives an export only when the user requests one; credentials and session tokens are not passed to Swift. Native export files use protected temporary storage and are removed when sharing finishes or is cancelled, with leftovers cleared on the next launch.
 
 Password recovery opens the fixed Watchify recovery page in the iPhone's browser, where the user can request and follow the email link in the same browser context. The native recovery message carries neither an email address nor a token or arbitrary URL. After resetting the password, return to the app and sign in normally. WebKit's persistent app session and Safari's browser session are separate.
 
@@ -47,7 +48,7 @@ The system's normal file chooser supports photograph selection. Camera/photo pur
 
 ## Build verification
 
-The workflow in `.github/workflows/watchify-ios.yml` is prepared to run on the official GitHub `macos-15` image with **Xcode 26.3** explicitly selected. It validates property lists, builds and runs the native tests on an available iOS 26 iPhone simulator, compiles a Release app against the device SDK without signing, and retains the test result bundle and simulator app. Official actions are pinned to immutable commits; the job has read-only repository permissions and no signing secrets.
+The workflow in `.github/workflows/watchify-ios.yml` is prepared to run on the official GitHub `macos-15` image with **Xcode 26.3** explicitly selected. It validates property lists, builds and runs the native policy, local storage and offline WebKit integration tests on an available iOS 26 iPhone simulator, compiles a Release app against the device SDK without signing, and retains the test result bundle and simulator app. Official actions are pinned to immutable commits; the job has read-only repository permissions and no signing secrets.
 
 The **Watchify-Simulator.zip** CI artifact is a simulator build. It is not an IPA and cannot be installed on a physical iPhone or shared through TestFlight. A workflow file being present does not establish a successful build: inspect the exact commit's Actions result before claiming compilation or device testing.
 

@@ -242,16 +242,35 @@
       if (Object.hasOwn(input, 'purchaseDate') && input.purchaseDate !== undefined) changes.purchaseDate = input.purchaseDate === null || input.purchaseDate === '' ? null : purchaseMonth(input.purchaseDate, latestMonth());
       return changes;
     };
-    function add(input) {
+    function watchDetails(input) {
       object(input, ['catalogueId', 'year', 'set', 'condition', 'image', 'serial', 'serviceHistory', ...PURCHASE_KEYS], ['catalogueId']);
       const purchase = purchaseChanges(input), clean = { ...input };
       for (const key of PURCHASE_KEYS) delete clean[key];
-      const selected = choice(clean, latestMonth()), portfolio = current();
+      const selected = choice(clean, latestMonth());
+      const details = { catalogueId: selected.watch.id, year: selected.year, set: selected.set,
+        condition: selected.condition, image: input.image || '', serial: (input.serial || '').trim(),
+        serviceHistory: (input.serviceHistory || '').trim() };
+      if (Object.hasOwn(purchase, 'purchasePriceGBP')) details.purchasePriceGBP = purchase.purchasePriceGBP;
+      if (purchase.purchaseDate) details.purchaseDate = purchase.purchaseDate;
+      return details;
+    }
+    function add(input) {
+      const details = watchDetails(input), portfolio = current();
       if (portfolio.collection.length >= LIMITS.collection) fail('PORTFOLIO_LIMIT', 'Your portfolio can hold up to 100 watches.');
-      const entry = { id: next('pc-'), catalogueId: selected.watch.id, year: selected.year, set: selected.set, condition: selected.condition, image: input.image || '', serial: (input.serial || '').trim(), serviceHistory: (input.serviceHistory || '').trim(), addedAt: stamp(clock()) };
-      if (Object.hasOwn(purchase, 'purchasePriceGBP')) entry.purchasePriceGBP = purchase.purchasePriceGBP;
-      if (purchase.purchaseDate) entry.purchaseDate = purchase.purchaseDate;
+      const entry = { ...details, id: next('pc-'), addedAt: stamp(clock()) };
       portfolio.collection.push(entry); portfolio.nextId++;
+      return clone(entry);
+    }
+    function update(id, input) {
+      const details = watchDetails(input), portfolio = current();
+      const position = portfolio.collection.findIndex(entry => entry.id === id);
+      if (position < 0) fail('PORTFOLIO_ENTRY', 'Choose a watch in your own collection.');
+      const previous = portfolio.collection[position];
+      const entry = { ...details, id, addedAt: previous.addedAt };
+      portfolio.collection[position] = entry;
+      if (previous.catalogueId !== entry.catalogueId) {
+        portfolio.readAlerts = portfolio.readAlerts.filter(alert => alert !== 'price-' + id);
+      }
       return clone(entry);
     }
     function updatePurchase(id, patch) {
@@ -345,7 +364,7 @@
       if (!portfolio.readAlerts.includes(id)) portfolio.readAlerts.push(id);
       return true;
     }
-    return Object.freeze({ catalogue, find, quote, history, summary, collection, add, updatePurchase, remove, following, toggleFollow, rules, addRule, removeRule, alerts, markRead, digest, preferences });
+    return Object.freeze({ catalogue, find, quote, history, summary, collection, add, update, updatePurchase, remove, following, toggleFollow, rules, addRule, removeRule, alerts, markRead, digest, preferences });
   }
 
   const api = Object.freeze({ create, validate, VERSION, AS_OF, LIMITS });

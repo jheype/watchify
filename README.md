@@ -4,6 +4,10 @@ Watchify is a collector’s app for understanding the watches you own: your coll
 
 Version **7.1.0** keeps that interface and adds a SwiftUI/WebKit iPhone app, native file sharing, and automatic cloud refresh between open devices using the same account. The native app's independent version is **1.0**, build **1**. Open [the iPhone project guide](ios/Watchify/README.md) and [the signed distribution steps](ios/Watchify/DISTRIBUTION.md).
 
+**Run the iPhone app locally.** Open `ios/Watchify/Watchify.xcodeproj`, choose the **Watchify** scheme and an iPhone simulator, then press **⌘R**. Debug includes the collector interface, photos, catalogue and three editable example watches. The collection persists on that device. See the [iPhone project guide](ios/Watchify/README.md) for device signing and hosted account testing.
+
+### Published 7.1.0 build
+
 **Release state: 7.1.0 published on GitHub and deployed; iPhone build and tests passed.** Open [https://watchify-azure.vercel.app/](https://watchify-azure.vercel.app/). Vercel deployment `dpl_BDWTHjWbWMd9U54UKjLjJK9S3oP1` is **READY**. The canonical page displays 7.1.0; sign-in, account-creation navigation and the fixed browser recovery request page were checked without creating an account or requesting email.
 
 The runtime source is GitHub commit [`fc8c303c214debdf1e26797db23d85fa15901c81`](https://github.com/jheype/watchify/commit/fc8c303c214debdf1e26797db23d85fa15901c81), tree `28556e1b3f55688e8837301262aca2d502cb1a52`. All **181 repository files** match the frozen source; the web deployment contains the corresponding **161 files**, excluding only `ios/` and `.github/`. Its immutable URL is [watchify-ofpeuiepk-jheypes-projects.vercel.app](https://watchify-ofpeuiepk-jheypes-projects.vercel.app/).

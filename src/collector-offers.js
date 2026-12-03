@@ -50,11 +50,11 @@
     }
     const tabs=[['browse','Browse'],['mine','My listings'],['sent','Sent offers']];
     function page(tab) {
-      return `<div class="pf-page-heading"><div><h1>Buy</h1><p>Watches offered by other collectors.</p></div></div>
+      return `<div class="pf-page-heading"><div><h1>Buy</h1></div></div>
         <nav class="co-tabs" aria-label="Buying and selling">${tabs.map(([key,label])=>`<a href="#buy/${key}" ${tab===key?'aria-current="page"':''}>${label}</a>`).join('')}</nav>
-        ${tab==='browse'?`<form id="co-filter" class="co-filter"><label>Search listings<input name="query" type="search" maxlength="100" placeholder="Brand, model or reference" value="${esc(query)}"></label>
-          <label>Maximum price · GBP<input name="ceiling" type="number" step="0.01" min="0.01" max="10000000" placeholder="Any price" value="${esc(ceiling)}"></label>
-          <button type="submit" class="pf-btn pf-btn-outline pf-btn-small">Search</button></form>`:''}
+        ${tab==='browse'?`<form id="co-filter" class="co-filter"><label class="co-find"><span class="sr-only">Search listings</span><input name="query" type="search" maxlength="100" placeholder="Brand, model or reference" value="${esc(query)}"></label>
+          <button type="submit" class="pf-btn pf-btn-outline pf-btn-small">Search</button>
+          <details class="co-price-filter" ${ceiling?'open':''}><summary>${ceiling?'Up to '+esc(pounds(Math.round(Number(ceiling)*100))):'Price filter'}</summary><label>Maximum price · GBP<input name="ceiling" type="number" step="0.01" min="0.01" max="10000000" placeholder="Any price" value="${esc(ceiling)}"></label></details></form>`:''}
         <div id="co-feed" aria-live="polite"></div>`;
     }
     function offerRow(lot,b){

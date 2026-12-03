@@ -36,17 +36,19 @@ function email(value) {
   return value;
 }
 function photo(value) {
-  const prefix='data:image/jpeg;base64,';
-  if(typeof value!=='string'||value.length>2100000||!value.startsWith(prefix)) throw problem(400,'Choose a photograph of your own watch.');
-  const encoded=value.slice(prefix.length);
+  if(typeof value!=='string'||value.length>2100000) throw problem(400,'Choose a watch photograph up to 2 MB, or reselect it in Edit watch.');
+  const header=/^data:(image\/(?:jpeg|png|webp));base64,/.exec(value);
+  if(!header)throw problem(400,'Choose a JPEG, PNG or WebP photograph of your watch.');
+  const encoded=value.slice(header[0].length);
   const bytes=Buffer.from(encoded,'base64');
-  if(!bytes.length||bytes.toString('base64')!==encoded||bytes[0]!==255||bytes[1]!==216||bytes[2]!==255) throw problem(400,'Choose a valid JPEG photograph.');
-  return bytes;
+  if(!bytes.length||bytes.toString('base64')!==encoded)throw problem(400,'Choose a valid watch photograph.');
+  return {bytes,mimeType:header[1]};
 }
 async function photograph(value, use) {
   const sessionId=crypto.randomUUID();
   try {
-    const asset=await media.add({sessionId,buffer:photo(value),mimeType:'image/jpeg',role:'Other detail'});
+    const {bytes,mimeType}=photo(value);
+    const asset=await media.add({sessionId,buffer:bytes,mimeType,role:'Other detail'});
     return await use(media.getMany(sessionId,[asset.id])[0]);
   } finally { media.clearSession(sessionId); }
 }

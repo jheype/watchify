@@ -519,5 +519,17 @@
     return '<div class="preview-security"><a href="#account" class="text-link">Back to your collection</a><header class="preview-security-heading"><span class="preview-kicker">Watchify 7.1.0 · Your space</span><h1>Personal by design.</h1><p class="preview-help">Your account keeps your collection and saved changes together, in a workspace of your own.</p></header><section aria-labelledby="preview-account-heading"><h2 id="preview-account-heading">Account details</h2><dl><div><dt>Signed in as</dt><dd class="preview-account-email">' + esc(user?.email) + '</dd></div><div><dt>Your collection</dt><dd>Private to this account</dd></div><div><dt>Password recovery</dt><dd>Available from the sign-in screen</dd></div></dl><p class="preview-help">To reset your password, save your changes and sign out, then choose Forgot password? Open the newest reset email in the same browser. Email delivery must be available for your address. MFA setup is not available in this release.</p></section><div class="preview-security-note"><span class="preview-kicker">A note on the data</span><p class="preview-help">Prices, market movements and price history are illustrative in this preview. Collection details you add are saved to your private workspace.</p></div></div>';
   }
   function fatal() { waiting('Watchify could not be opened.', 'Your saved cloud workspace has not been replaced. Reload this page or ask João to check the test environment.'); }
-  root.WatchifyPreview = Object.freeze({ authenticate, restoreWorkspace, startSync, syncNow, securityPage, fatal, assertActive: assertCurrentWorkspace });
+  async function collectorRequest(action, data) {
+    assertCurrentWorkspace();
+    const { data: auth } = await client.auth.getSession();
+    assertCurrentWorkspace();
+    if (!auth.session || auth.session.user.id !== user.id) throw sessionChanged();
+    const response = await fetch('/api/collector', {method:'POST', credentials:'omit', redirect:'error', cache:'no-store',
+      headers:{'Content-Type':'application/json', Authorization:'Bearer '+auth.session.access_token},
+      body:JSON.stringify({action,data})});
+    const result = await response.json();
+    assertCurrentWorkspace();
+    return result;
+  }
+  root.WatchifyPreview = Object.freeze({ collectorRequest, authenticate, restoreWorkspace, startSync, syncNow, securityPage, fatal, assertActive: assertCurrentWorkspace });
 })(globalThis);

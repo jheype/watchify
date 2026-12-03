@@ -13,7 +13,8 @@
   const MEDIA_REF = /^watchify-media:m[1-9][0-9]*$/;
   const ENTRY_KEYS = ['id', 'catalogueId', 'year', 'set', 'condition', 'image', 'serial', 'serviceHistory', 'addedAt'];
   const PURCHASE_KEYS = ['purchasePriceGBP', 'purchaseDate'];
-  const QUOTE_KEYS = [...ENTRY_KEYS, ...PURCHASE_KEYS];
+  const REVIEW_KEYS = ['assessment', 'polishing'];
+  const QUOTE_KEYS = [...ENTRY_KEYS, ...PURCHASE_KEYS, ...REVIEW_KEYS];
   const CATALOGUE = Object.freeze([
     ['submariner', 'Rolex', 'Submariner Date', '126610LN', 2023, 'assets/submariner-front.webp', 10800, 0.075, 0.009, 0.1],
     ['santos', 'Cartier', 'Santos de Cartier', 'WSSA0010', 2018, 'assets/santos.webp', 6350, 0.042, 0.008, 1.1],
@@ -90,6 +91,19 @@
     return value;
   }
 
+  function validateAssessment(a) {
+    object(a,['date','grade','wear','usable','issues','polishing','observations']);
+    date(a.date);
+    if (!['Excellent','Very good','Good','unknown'].includes(a.grade) || !['none','minor','visible','unknown'].includes(a.wear)
+      || typeof a.usable !== 'boolean' || !['possible','not_determinable'].includes(a.polishing)) fail('PORTFOLIO_CONDITION','Invalid photo assessment.');
+    list(a.issues,10); a.issues.forEach(issue=>text(issue,400,'image quality'));
+    list(a.observations,20);
+    for (const observation of a.observations) {
+      object(observation,['component','finding','severity']);
+      text(observation.component,30,'component'); text(observation.finding,700,'observation');
+      if (!['none','minor','moderate','heavy','unknown'].includes(observation.severity)) fail('PORTFOLIO_CONDITION','Invalid wear observation.');
+    }
+  }
   function choice(input, latestMonth, mediaReferences = false) {
     object(input, QUOTE_KEYS, ['catalogueId']);
     const maxYear = Number(latestMonth.slice(0, 4));
@@ -98,7 +112,12 @@
     const set = input.set === undefined ? 'full' : input.set;
     const condition = input.condition === undefined ? 'Excellent' : input.condition;
     if (!Number.isInteger(year) || year < 1900 || year > maxYear) fail('PORTFOLIO_YEAR', 'Enter a year between 1900 and ' + maxYear + '.');
-    if (!['full', 'papers', 'watch'].includes(set) || !['Unworn', 'Excellent', 'Good'].includes(condition)) fail('PORTFOLIO_CONDITION', 'Choose the set and condition of your watch.');
+    if (!['full', 'papers', 'watch'].includes(set) || !['Unworn', 'Excellent', 'Very good', 'Good'].includes(condition)) fail('PORTFOLIO_CONDITION', 'Choose the set and condition of your watch.');
+    if (input.polishing !== undefined && !['unknown','polished','unpolished'].includes(input.polishing)) fail('PORTFOLIO_CONDITION','Choose a polishing history.');
+    if (input.assessment !== undefined) {
+      if (!input.image) fail('PORTFOLIO_CONDITION','A photo assessment needs its original photograph.');
+      validateAssessment(input.assessment);
+    }
     if (input.image !== undefined) image(input.image, mediaReferences);
     if (input.serial !== undefined) text(input.serial, LIMITS.serial, 'serial');
     if (input.serviceHistory !== undefined) text(input.serviceHistory, LIMITS.serviceHistory, 'service history');
@@ -160,7 +179,7 @@
 
   function factor(selected) {
     const yearRate = Math.max(-0.12, Math.min(0.04, (selected.year - selected.watch.year) * 0.003));
-    return (1 + yearRate) * ({ full: 1, papers: 0.96, watch: 0.9 }[selected.set]) * ({ Unworn: 1.06, Excellent: 1, Good: 0.88 }[selected.condition]);
+    return (1 + yearRate) * ({ full: 1, papers: 0.96, watch: 0.9 }[selected.set]) * ({ Unworn: 1.06, Excellent: 1, 'Very good': 0.94, Good: 0.88 }[selected.condition]);
   }
 
   const at = (selected, daysAgo) => amount(baseline(selected.watch, daysAgo) * factor(selected));
@@ -243,13 +262,14 @@
       return changes;
     };
     function watchDetails(input) {
-      object(input, ['catalogueId', 'year', 'set', 'condition', 'image', 'serial', 'serviceHistory', ...PURCHASE_KEYS], ['catalogueId']);
+      object(input, ['catalogueId', 'year', 'set', 'condition', 'image', 'serial', 'serviceHistory', ...PURCHASE_KEYS, ...REVIEW_KEYS], ['catalogueId']);
       const purchase = purchaseChanges(input), clean = { ...input };
       for (const key of PURCHASE_KEYS) delete clean[key];
       const selected = choice(clean, latestMonth());
       const details = { catalogueId: selected.watch.id, year: selected.year, set: selected.set,
         condition: selected.condition, image: input.image || '', serial: (input.serial || '').trim(),
         serviceHistory: (input.serviceHistory || '').trim() };
+      for (const key of REVIEW_KEYS) if (Object.hasOwn(input,key)) details[key]=clone(input[key]);
       if (Object.hasOwn(purchase, 'purchasePriceGBP')) details.purchasePriceGBP = purchase.purchasePriceGBP;
       if (purchase.purchaseDate) details.purchaseDate = purchase.purchaseDate;
       return details;

@@ -144,6 +144,7 @@ final class WatchifyWebSession: NSObject, ObservableObject {
         }
         #if DEBUG
         if isLocal {
+            configuration.userContentController.addScriptMessageHandler(self, contentWorld: .page, name: "watchifyCollectorService")
             configuration.userContentController.addScriptMessageHandler(self, contentWorld: .page, name: "watchifyLocalWorkspace")
         }
         #endif
@@ -512,6 +513,27 @@ extension WatchifyWebSession: WKScriptMessageHandlerWithReply {
             return
         }
         #if DEBUG
+        if isLocal && message.name == "watchifyCollectorService" {
+            guard let body = message.body as? [String: Any], Set(body.keys) == ["action", "data"],
+                  JSONSerialization.isValidJSONObject(body), let encoded = try? JSONSerialization.data(withJSONObject: body),
+                  encoded.count <= 2_200_000 else {
+                reject(replyHandler, code: "SERVICE_INPUT", message: "Check the watch details and photograph.")
+                return
+            }
+            let generation = contextGeneration
+            Task {
+                do {
+                    let key = try await localWorkspace.collectorCredential()
+                    let data = try await WatchifyLocalService.send(body: encoded, credential: key)
+                    guard generation == contextGeneration else { throw URLError(.cancelled) }
+                    let result = try JSONSerialization.jsonObject(with: data)
+                    replyHandler(result, nil)
+                } catch {
+                    reject(replyHandler, code: "SERVICE_OFFLINE", message: "Start Watchify with npm start on your Mac, then retry in the iPhone simulator.")
+                }
+            }
+            return
+        }
         if isLocal && message.name == "watchifyLocalWorkspace" {
             handleLocalWorkspace(message.body, reply: replyHandler)
             return

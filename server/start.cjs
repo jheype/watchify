@@ -25,7 +25,8 @@ const auth = preview ? {
 } : createChatGPTAuth({configDir:path.join(os.homedir(),'.config','watchify'),redirectUri:`${origin}/auth/callback`});
 const vision = createVisionClient({auth,apiKey:process.env.OPENAI_API_KEY,model:process.env.OPENAI_VISION_MODEL || 'gpt-6-astra'});
 const pricing = process.env.TALIA_PARTNER_API_KEY ? createTaliaClient({apiKey:process.env.TALIA_PARTNER_API_KEY}) : null;
-const app = createApplication({origin,auth,vision,pricing,preview,baseline:process.env.WATCHIFY_PRICE_BASELINE || 'unspecified'});
+const market = preview ? null : require('./local-market.cjs').createLocalMarket(path.join(os.homedir(),'.config','watchify','offers-db'));
+const app = createApplication({origin,auth,vision,pricing,preview,market,dealerToken:process.env.WATCHIFY_DEALER_TOKEN,baseline:process.env.WATCHIFY_PRICE_BASELINE || 'unspecified'});
 app.server.listen(port,host,()=>{ console.log(`Watchify ${version}: ${origin}`); console.log('Keep this local server running while testing.'); });
 app.server.on('error',()=>{console.error('Watchify could not start. Check that the local port is available.');process.exitCode=1;});
 for (const signal of ['SIGINT','SIGTERM']) process.once(signal,()=>app.close());

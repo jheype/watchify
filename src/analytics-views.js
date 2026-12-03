@@ -118,7 +118,7 @@
     const tab = ['portfolio', 'indices', 'trading'].includes(ctx.ui.analyticsTab) ? ctx.ui.analyticsTab : 'portfolio';
     const tabs = [['portfolio', 'Portfolio'], ['indices', 'Market indices'], ['trading', 'Trading']];
     const asOf = ctx.model.catalogue()[0]?.asOf;
-    return `<div class="an-page">${ctx.pageHeading('', 'Analytics.', '')}<div class="pf-tabs an-tabs" role="group" aria-label="Analytics view">${tabs.map(([value, label]) => `<button type="button" data-pf-action="analytics-tab" data-value="${value}" aria-pressed="${tab === value}">${label}</button>`).join('')}</div><p class="pf-source-note">${ctx.icon('info')}<span>Illustrative data${asOf ? ' · ' + ctx.esc(ctx.dateLabel(asOf)) : ''}. Values and market metrics are sample estimates, not live quotes.</span></p>${tab === 'indices' ? indices(ctx) : tab === 'trading' ? tradingDetail(ctx) : portfolio(ctx)}${ctx.footer()}</div>`;
+    return `<div class="an-page">${ctx.pageHeading('', 'Analytics', '')}<div class="pf-tabs an-tabs" role="group" aria-label="Analytics view">${tabs.map(([value, label]) => `<button type="button" data-pf-action="analytics-tab" data-value="${value}" aria-pressed="${tab === value}">${label}</button>`).join('')}</div><p class="pf-source-note">${ctx.icon('info')}<span>Illustrative data${asOf ? ' · ' + ctx.esc(ctx.dateLabel(asOf)) : ''}. Values and market metrics are sample estimates, not live quotes.</span></p>${tab === 'indices' ? indices(ctx) : tab === 'trading' ? tradingDetail(ctx) : portfolio(ctx)}${ctx.footer()}</div>`;
   }
 
   const api = Object.freeze({ page, chartSVG, watchBreakdown, indices, tradingDetail });

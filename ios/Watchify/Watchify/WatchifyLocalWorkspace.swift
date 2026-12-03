@@ -29,6 +29,18 @@ actor WatchifyLocalWorkspace {
 
     init(directory: URL) { self.directory = directory }
 
+    func collectorCredential() throws -> String {
+        let file = directory.appendingPathComponent("collector-key")
+        do { return try String(contentsOf: file, encoding: .utf8) }
+        catch let error as CocoaError where error.code == .fileReadNoSuchFile {
+            let key = "wk_local_" + (UUID().uuidString + UUID().uuidString).replacingOccurrences(of: "-", with: "").lowercased()
+            try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true,
+                attributes: [.protectionKey: FileProtectionType.complete])
+            try Data(key.utf8).write(to: file, options: [.atomic, .completeFileProtection])
+            return key
+        }
+    }
+
     func read() throws -> Record? {
         do {
             return try JSONDecoder().decode(Record.self, from: Data(contentsOf: file))

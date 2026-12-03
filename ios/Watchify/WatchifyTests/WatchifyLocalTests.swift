@@ -7,6 +7,18 @@ import XCTest
 final class WatchifyLocalTests: XCTestCase {
     private let sample = #"{"version":1,"currency":"GBP","nickname":"Collector","portfolio":{}}"#
 
+    func testCollectorIdentityIsPrivateToEachLocalWorkspaceAndSurvivesReopening() async throws {
+        let folder = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let one = folder.appendingPathComponent("one"), two = folder.appendingPathComponent("two")
+        let first = try await WatchifyLocalWorkspace(directory: one).collectorCredential()
+        let reopened = try await WatchifyLocalWorkspace(directory: one).collectorCredential()
+        let other = try await WatchifyLocalWorkspace(directory: two).collectorCredential()
+        XCTAssertEqual(first, reopened)
+        XCTAssertNotEqual(first, other)
+        XCTAssertNotNil(first.range(of: "^wk_local_[a-f0-9]{64}$", options: .regularExpression))
+    }
+
     func testLocalFileIsAtomicAndRejectsStaleRevisions() async throws {
         let folder = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         defer { try? FileManager.default.removeItem(at: folder) }
@@ -104,6 +116,14 @@ final class WatchifyLocalTests: XCTestCase {
         session.openInitialPage()
         try await waitUntil("reopened four-watch collection") {
             try await js("!window.previousLocalPage && document.querySelectorAll('.pf-piece').length === 4")
+        }
+        _ = try await js("location.hash='buy'; true")
+        try await waitUntil("Buy and the collector service bridge") {
+            try await js("!!document.getElementById('co-filter') && !!window.webkit.messageHandlers.watchifyCollectorService")
+        }
+        _ = try await js("location.hash='add/santos'; true")
+        try await waitUntil("visible photo assessment entry point") {
+            try await js("!!document.getElementById('co-review-controls') && document.getElementById('pf-watch-photo').closest('details') === null")
         }
         let stored = try await session.localWorkspace.read()
         XCTAssertTrue(stored?.payload.contains("LOCAL-QA") == true)

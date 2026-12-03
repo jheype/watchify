@@ -1,6 +1,6 @@
 # Watchify for iPhone
 
-Watchify is a collector portfolio with a SwiftUI shell and a shared WebKit interface. Debug runs entirely on the iPhone, including the first launch. Release opens the hosted Watchify account and its private Supabase workspace.
+Watchify is a collector portfolio with a SwiftUI shell and a shared WebKit interface. Debug opens a device-local collection on first launch. Photo reviews and shared offers use the local test service when requested. Release opens the hosted Watchify account and its private Supabase workspace.
 
 ## Run locally on a Mac
 
@@ -10,9 +10,20 @@ Watchify is a collector portfolio with a SwiftUI shell and a shared WebKit inter
 4. First launch seeds three watches. Add a reference, change its condition or attach a photo under **Edit watch**, then close and reopen the app. Collection, photos, costs, follows, alerts, currency and display name are saved in a protected file on that device.
 5. In **Analytics**, compare the collection with the index, drill into a brand or share a valuation PDF. **Export CSV** is below the watches on Home. **Settings → Restore sample collection** restores the test holdings after confirmation. The in-app weekly digest and its email preview use the bundled market snapshot.
 
-The eight catalogue references, historical prices, regional comparisons, liquidity and alert examples are illustrative and dated. The local target makes no network requests. It does not send email or push notifications. Uninstalling the local app removes its saved test data.
+The eight catalogue references, historical prices, regional comparisons, liquidity and alert examples are illustrative and dated. The portfolio, charts and exports work offline. Open **Buy**, publish a piece or tap **Analyse condition** to use the local test service. Uninstalling the local app removes its saved test data.
 
 To exercise hosted accounts in a Debug build, add `-watchify-cloud` under **Edit Scheme → Run → Arguments** and relaunch from Xcode. Release always uses the hosted service. Local data stays separate from the account workspace.
+
+## Test photo reviews and offers
+
+From the Watchify repository, run `npm ci` and `npm start` on your Mac with Node 22.12 or later. The Debug iPhone simulator uses `127.0.0.1:3000`. The same address opened in a Mac browser represents a second local collector. A separate browser profile has its own identity. Leave the server running. It stores listings and offers in your user configuration directory under `watchify/offers-db`.
+
+1. In **Add a watch**, choose a reference and attach a photograph. **Analyse condition** sends the selected photo to the vision provider. Configure `OPENAI_API_KEY` and an available `OPENAI_VISION_MODEL` in the server's local `.env`, or use the server's existing authorised ChatGPT connection. Review the observations, choose the grade, declare any known polishing and save. Replacing or removing a photograph clears its assessment.
+2. Open the saved piece and choose **List for offers**. Add a personal photograph if the piece only has a catalogue image. Choose Watchify collectors, Talia dealers or both, enter a GBP asking price and supply the contact email for an agreed handover. Saving a watch in the collection alone keeps it private.
+3. In the second collector account, open **Buy**, find the watch and submit a GBP offer. The owner can accept or decline under **Buy → My listings**. An acceptance reserves the piece, closes competing offers and reveals the two parties' contact emails to each other. Payment and delivery are arranged directly.
+4. To test a real dealer session in your **local Talia CRM**, run its backend and sign in with full Exchange access. Configure the same random `WATCHIFY_DEALER_TOKEN` (at least 32 characters) on both servers and set the CRM backend's `WATCHIFY_DEALER_URL=http://127.0.0.1:3000/api/dealer-market`. Restart both. Run the CRM web frontend on a different port. Under **Exchange → Feed → Watchify collector watches**, bid on a piece shared with dealers and check the result in **Sent offers**.
+
+On a physical iPhone, loopback belongs to the phone. Use the hosted-account scheme with a configured test deployment for connected operations. Hosted Watchify uses its existing Supabase Auth and the `20261203153000_collector_offers.sql` migration. Set `WATCHIFY_SUPABASE_SERVICE_KEY`, the vision provider key and the dealer connector token only in the Watchify server environment. The CRM receives only its dealer connector token. Each deployment has its own data and credentials.
 
 ## Hosted account mode
 

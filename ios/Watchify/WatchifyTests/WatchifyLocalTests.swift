@@ -27,6 +27,33 @@ final class WatchifyLocalTests: XCTestCase {
         XCTAssertNil(result["error"])
     }
 
+    func testPhoneCanVerifyItsPairedMacAndFetchTheCollectorFeed() async throws {
+        let env = ProcessInfo.processInfo.environment
+        guard let code = env["WATCHIFY_TEST_PAIR_CODE"] else {
+            if env["WATCHIFY_REQUIRE_TEST_SERVER"] == "1" { XCTFail("Missing TLS bridge pairing code"); return }
+            throw XCTSkip("Start the local TLS bridge to exercise the phone connection.")
+        }
+        let pairing = try XCTUnwrap(WatchifyMacPairing(code))
+        try await WatchifyLocalService.verify(pairing)
+        let folder = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let workspace = WatchifyLocalWorkspace(directory: folder)
+        try await workspace.storePairing(code)
+        let reopened = try await WatchifyLocalWorkspace(directory: folder).pairing()
+        XCTAssertEqual(reopened?.host, pairing.host)
+        let identity = try await workspace.collectorCredential()
+        let body = Data(#"{"action":"browse","data":{}}"#.utf8)
+        let data = try await WatchifyLocalService.send(body: body, credential: identity, pairing: reopened)
+        let result = try XCTUnwrap(JSONSerialization.jsonObject(with: data) as? [String: Any])
+        XCTAssertNotNil(result["items"] as? [Any])
+        let invalid = try XCTUnwrap(WatchifyMacPairing(code.replacingOccurrences(of: pairing.fingerprint, with: String(repeating:"0",count:64))))
+        do { try await WatchifyLocalService.verify(invalid); XCTFail("The wrong certificate pin was accepted") } catch { }
+        try await workspace.storePairing(nil)
+        let forgotten = try await workspace.pairing()
+        XCTAssertNil(forgotten)
+        XCTAssertNil(WatchifyMacPairing(code.replacingOccurrences(of: pairing.host, with: "example.com")))
+    }
+
     func testCollectorIdentityIsPrivateToEachLocalWorkspaceAndSurvivesReopening() async throws {
         let folder = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         defer { try? FileManager.default.removeItem(at: folder) }
@@ -100,19 +127,30 @@ final class WatchifyLocalTests: XCTestCase {
         }
         let accountReachable = try await js("document.querySelector('.pf-top-tools .pf-avatar').getBoundingClientRect().height >= 40")
         XCTAssertTrue(accountReachable, "Settings must be reachable from the iPhone header")
-        let capture = UIGraphicsImageRenderer(bounds: window.bounds).image { _ in
-            window.drawHierarchy(in: window.bounds, afterScreenUpdates: true)
+        func attachScreen(_ name: String) {
+            let capture = UIGraphicsImageRenderer(bounds: window.bounds).image { _ in
+                window.drawHierarchy(in: window.bounds, afterScreenUpdates: true)
+            }
+            let screenshot = XCTAttachment(image: capture)
+            screenshot.name = name
+            screenshot.lifetime = .keepAlways
+            add(screenshot)
         }
-        let screenshot = XCTAttachment(image: capture)
-        screenshot.name = "Watchify collection"
-        screenshot.lifetime = .keepAlways
-        add(screenshot)
+        let newHome = try await js("""
+            document.querySelector('.dial-grid') !== null &&
+            getComputedStyle(document.body).backgroundColor === 'rgb(247, 245, 238)' &&
+            document.querySelector('.dial-grid img').getBoundingClientRect().top < innerHeight
+            """)
+        XCTAssertTrue(newHome, "The installed application must open the light photographic collection")
+        attachScreen("Watchify collection")
         let homeURL = try XCTUnwrap(web.url)
         XCTAssertTrue(homeURL.isFileURL)
         _ = try await js("location.hash='add/black-bay'; true")
         try await waitUntil("add form") { try await js("!!document.querySelector('#pf-add-submit')") }
+        attachScreen("Watchify add")
         _ = try await js("document.querySelector('#pf-add-submit').click(); true")
         try await waitUntil("saved watch") { try await js("location.hash === '#collection/pc-4' && !!document.querySelector('.pf-detail-name')") }
+        attachScreen("Watchify watch")
         _ = try await js("document.querySelector('[href=\"#edit/pc-4\"]').click(); true")
         try await waitUntil("edit form") { try await js("!!document.querySelector('#pf-watch-serial')") }
         _ = try await js("""

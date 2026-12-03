@@ -1,11 +1,11 @@
 import SwiftUI
 
 enum WatchifyAppearance {
-    static let background = Color(red: 16 / 255, green: 18 / 255, blue: 17 / 255)
-    static let panel = Color(red: 23 / 255, green: 26 / 255, blue: 24 / 255)
-    static let ivory = Color(red: 241 / 255, green: 240 / 255, blue: 233 / 255)
-    static let muted = Color(red: 163 / 255, green: 168 / 255, blue: 158 / 255)
-    static let gold = Color(red: 199 / 255, green: 170 / 255, blue: 118 / 255)
+    static let paper = Color("WatchifyBackground")
+    static let ink = Color(red: 24 / 255, green: 41 / 255, blue: 35 / 255)
+    static let panel = Color(red: 232 / 255, green: 235 / 255, blue: 222 / 255)
+    static let muted = Color(red: 79 / 255, green: 92 / 255, blue: 80 / 255)
+    static let accent = Color("AccentColor")
 }
 
 @MainActor
@@ -15,7 +15,7 @@ struct WatchifyRootView: View {
 
     var body: some View {
         ZStack {
-            WatchifyAppearance.background.ignoresSafeArea()
+            WatchifyAppearance.paper.ignoresSafeArea()
             WatchifyWebView(session: session)
                 .ignoresSafeArea(.container, edges: .bottom)
                 .accessibilityHidden(session.blocksContent || session.showsPrivacyShield)
@@ -26,7 +26,7 @@ struct WatchifyRootView: View {
             }
 
             if session.showsPrivacyShield {
-                WatchifyAppearance.background.ignoresSafeArea()
+                WatchifyAppearance.paper.ignoresSafeArea()
                 VStack(spacing: 12) {
                     wordmark
                     Text("Private collection")
@@ -45,7 +45,7 @@ struct WatchifyRootView: View {
                             .fixedSize(horizontal: false, vertical: true)
                     }
                     .font(.footnote)
-                    .foregroundStyle(WatchifyAppearance.ivory)
+                    .foregroundStyle(WatchifyAppearance.ink)
                     .padding(.horizontal, 16)
                     .padding(.vertical, 10)
                     .frame(maxWidth: .infinity, alignment: .leading)
@@ -62,7 +62,7 @@ struct WatchifyRootView: View {
                         .padding(4)
                     }
                     .font(.footnote)
-                    .foregroundStyle(WatchifyAppearance.ivory)
+                    .foregroundStyle(WatchifyAppearance.ink)
                     .padding(12)
                     .background(WatchifyAppearance.panel)
                 }
@@ -73,29 +73,43 @@ struct WatchifyRootView: View {
     }
 
     private var wordmark: some View {
-        (Text("watchify") + Text(".").foregroundColor(WatchifyAppearance.gold))
-            .font(.system(.largeTitle, design: .serif))
-            .foregroundStyle(WatchifyAppearance.ivory)
-            .accessibilityLabel("Watchify")
+        HStack(spacing: 8) {
+            Canvas { context, size in
+                let w = size.width, h = size.height
+                var path = Path()
+                path.move(to: CGPoint(x: w * 0.05, y: h * 0.30))
+                path.addLine(to: CGPoint(x: w * 0.27, y: h * 0.83))
+                path.addLine(to: CGPoint(x: w * 0.50, y: h * 0.40))
+                path.addLine(to: CGPoint(x: w * 0.73, y: h * 0.83))
+                path.addLine(to: CGPoint(x: w * 0.95, y: h * 0.30))
+                path.move(to: CGPoint(x: w * 0.50, y: h * 0.07))
+                path.addLine(to: CGPoint(x: w * 0.50, y: h * 0.19))
+                context.stroke(path, with: .color(WatchifyAppearance.accent), lineWidth: 2.5)
+            }
+            .frame(width: 32, height: 32)
+            Text("Watchify")
+                .font(.system(.title, design: .default, weight: .semibold))
+                .tracking(-1.5)
+        }
+        .foregroundStyle(WatchifyAppearance.ink)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel("Watchify")
     }
 
     private var connectionView: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 24) {
                 wordmark
-                Text("COLLECTION INTELLIGENCE")
-                    .font(.caption.weight(.semibold))
-                    .tracking(2)
-                    .foregroundStyle(WatchifyAppearance.gold)
+                Divider()
 
                 if let failure = session.failure {
                     Image(systemName: failure.symbol)
                         .font(.system(size: 30, weight: .light))
-                        .foregroundStyle(WatchifyAppearance.gold)
+                        .foregroundStyle(WatchifyAppearance.accent)
                         .accessibilityHidden(true)
                     Text(failure.title)
-                        .font(.system(.largeTitle, design: .serif))
-                        .foregroundStyle(WatchifyAppearance.ivory)
+                        .font(.system(.largeTitle, design: .default, weight: .semibold))
+                        .foregroundStyle(WatchifyAppearance.ink)
                     Text(session.isLocal ? "Reopen the collection saved on this iPhone." : failure.message)
                         .font(.body)
                         .lineSpacing(5)
@@ -106,20 +120,20 @@ struct WatchifyRootView: View {
                             .frame(maxWidth: .infinity)
                             .padding(.vertical, 15)
                     }
-                    .foregroundStyle(WatchifyAppearance.background)
-                    .background(WatchifyAppearance.gold, in: RoundedRectangle(cornerRadius: 7))
+                    .foregroundStyle(WatchifyAppearance.paper)
+                    .background(WatchifyAppearance.ink, in: RoundedRectangle(cornerRadius: 7))
                     .accessibilityHint("Reopens your saved Watchify workspace.")
                 } else {
-                    Text(session.isLocal ? "Opening your collection" : session.isOffline ? "A connection is needed." : "Your collection awaits.")
-                        .font(.system(.largeTitle, design: .serif))
-                        .foregroundStyle(WatchifyAppearance.ivory)
+                    Text(session.isLocal ? "Opening your collection" : session.isOffline ? "A connection is needed." : "Opening your collection")
+                        .font(.system(.largeTitle, design: .default, weight: .semibold))
+                        .foregroundStyle(WatchifyAppearance.ink)
                     Text(session.isLocal ? "Reading the collection saved on this iPhone." : session.isOffline
                          ? "Connect to the internet to open your Watchify account."
                          : "Opening your private Watchify workspace.")
                         .font(.body)
                         .foregroundStyle(WatchifyAppearance.muted)
                     ProgressView()
-                        .tint(WatchifyAppearance.gold)
+                        .tint(WatchifyAppearance.accent)
                         .accessibilityLabel("Opening Watchify")
                 }
             }
@@ -127,7 +141,7 @@ struct WatchifyRootView: View {
             .frame(maxWidth: 520, alignment: .leading)
             .frame(maxWidth: .infinity, minHeight: 420, alignment: .center)
         }
-        .background(WatchifyAppearance.background.ignoresSafeArea())
+        .background(WatchifyAppearance.paper.ignoresSafeArea())
         .accessibilityElement(children: .contain)
     }
 }

@@ -33,7 +33,7 @@ final class WatchifyWebContainerController: UIViewController {
 
     override func viewDidLoad() {
         super.viewDidLoad()
-        view.backgroundColor = UIColor(red: 16 / 255, green: 18 / 255, blue: 17 / 255, alpha: 1)
+        view.backgroundColor = UIColor(WatchifyAppearance.paper)
         let webView = session.attach(to: self)
         webView.translatesAutoresizingMaskIntoConstraints = false
         view.addSubview(webView)
@@ -46,5 +46,5 @@ final class WatchifyWebContainerController: UIViewController {
         session.openInitialPage()
     }
 
-    override var preferredStatusBarStyle: UIStatusBarStyle { .lightContent }
+    override var preferredStatusBarStyle: UIStatusBarStyle { .darkContent }
 }

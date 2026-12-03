@@ -145,6 +145,7 @@ final class WatchifyWebSession: NSObject, ObservableObject {
         #if DEBUG
         if isLocal {
             configuration.userContentController.addScriptMessageHandler(self, contentWorld: .page, name: "watchifyCollectorService")
+            configuration.userContentController.addScriptMessageHandler(self, contentWorld: .page, name: "watchifyMacPairing")
             configuration.userContentController.addScriptMessageHandler(self, contentWorld: .page, name: "watchifyLocalWorkspace")
         }
         #endif
@@ -152,7 +153,7 @@ final class WatchifyWebSession: NSObject, ObservableObject {
         view.navigationDelegate = self
         view.uiDelegate = self
         view.isOpaque = false
-        view.backgroundColor = UIColor(red: 16 / 255, green: 18 / 255, blue: 17 / 255, alpha: 1)
+        view.backgroundColor = UIColor(WatchifyAppearance.paper)
         view.scrollView.backgroundColor = view.backgroundColor
         view.scrollView.contentInsetAdjustmentBehavior = .never
         view.scrollView.keyboardDismissMode = .interactive
@@ -434,7 +435,7 @@ extension WatchifyWebSession: WKNavigationDelegate {
             decisionHandler(.cancel)
             guard let url = action.request.url, let presenter = presenter() else { return }
             let browser = SFSafariViewController(url: url)
-            browser.preferredControlTintColor = UIColor(red: 199 / 255, green: 170 / 255, blue: 118 / 255, alpha: 1)
+            browser.preferredControlTintColor = UIColor(WatchifyAppearance.accent)
             browserController = browser
             presenter.present(browser, animated: true)
         case .blocked:
@@ -513,6 +514,37 @@ extension WatchifyWebSession: WKScriptMessageHandlerWithReply {
             return
         }
         #if DEBUG
+        if isLocal && message.name == "watchifyMacPairing" {
+            guard let body = message.body as? [String: String], let operation = body["operation"] else {
+                reject(replyHandler, code: "MAC_PAIRING", message: "Invalid Mac connection request.")
+                return
+            }
+            let generation = contextGeneration
+            Task {
+                do {
+                    switch operation {
+                    case "connect":
+                        guard Set(body.keys) == ["operation", "code"], let code = body["code"],
+                              let pairing = WatchifyMacPairing(code) else {
+                            reject(replyHandler, code: "MAC_CODE", message: "Paste the full pairing code shown on your Mac.")
+                            return
+                        }
+                        try await WatchifyLocalService.verify(pairing)
+                        guard generation == contextGeneration else { throw URLError(.cancelled) }
+                        try await localWorkspace.storePairing(code)
+                    case "disconnect":
+                        try await localWorkspace.storePairing(nil)
+                    case "status": break
+                    default: throw URLError(.badURL)
+                    }
+                    let saved = try await localWorkspace.pairing()
+                    replyHandler(["ok": true, "host": saved?.host ?? ""], nil)
+                } catch {
+                    reject(replyHandler, code: "MAC_OFFLINE", message: "Check that the Mac service is running, allow Local Network access and use the latest code on the same Wi-Fi.")
+                }
+            }
+            return
+        }
         if isLocal && message.name == "watchifyCollectorService" {
             guard let body = message.body as? [String: Any], Set(body.keys) == ["action", "data"],
                   JSONSerialization.isValidJSONObject(body), let encoded = try? JSONSerialization.data(withJSONObject: body),
@@ -524,12 +556,13 @@ extension WatchifyWebSession: WKScriptMessageHandlerWithReply {
             Task {
                 do {
                     let key = try await localWorkspace.collectorCredential()
-                    let data = try await WatchifyLocalService.send(body: encoded, credential: key)
+                    let pairing = try await localWorkspace.pairing()
+                    let data = try await WatchifyLocalService.send(body: encoded, credential: key, pairing: pairing)
                     guard generation == contextGeneration else { throw URLError(.cancelled) }
                     let result = try JSONSerialization.jsonObject(with: data)
                     replyHandler(result, nil)
                 } catch {
-                    reject(replyHandler, code: "SERVICE_OFFLINE", message: "Start Watchify with npm start on your Mac, then retry in the iPhone simulator.")
+                    reject(replyHandler, code: "SERVICE_OFFLINE", message: WatchifyLocalService.offlineMessage)
                 }
             }
             return

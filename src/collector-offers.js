@@ -28,6 +28,10 @@
       if(!result||result.error||result.ok===false)throw new Error(result?.error?.message||result?.message||'The service could not complete this request.');
       return result;
     }
+    function pairMac() {
+      return local && root.webkit?.messageHandlers?.watchifyMacPairing ?
+        '<button type="button" class="pf-text-link" data-pf-action="pair-mac">Connect Mac</button>' : '';
+    }
     function assessment(a) {
       if(!a)return '';
       const issues=a.issues.map(item=>`<li>${esc(item)}</li>`).join('');
@@ -41,7 +45,7 @@
         ${draft.image?`<p>Analyse this photograph with OpenAI for marks on the case, crystal and bracelet.</p>
         <button class="pf-btn pf-btn-outline pf-btn-small" type="button" data-pf-action="assess-photo" ${draft.reviewBusy?'disabled':''}>${draft.reviewBusy?'Analysing photograph…':draft.assessment?'Analyse again':'Analyse condition'}</button>
         ${draft.assessment?.usable&&draft.assessment.grade!=='unknown'?`<button type="button" class="pf-text-link" data-pf-action="apply-grade">Use ${esc(draft.assessment.grade)}</button>`:''}`:''}
-        ${draft.reviewError?`<p class="pf-form-error" role="alert">${esc(draft.reviewError)}</p>`:''}</div>`;
+        ${draft.reviewError?`<p class="pf-form-error" role="alert">${esc(draft.reviewError)}</p>${pairMac()}`:''}</div>`;
     }
     function publication(entry){
       return `<section class="pf-panel co-publish"><h2>Offers for your watch</h2><p>Choose who can bid and set your asking price in GBP.</p>
@@ -65,10 +69,13 @@
     }
     function card(lot){
       const w=lot.watch;
-      return `<article class="pf-panel co-listing"><div class="co-identity"><button type="button" class="co-open-photo" data-offer-action="inspect" data-listing="${esc(lot.id)}" aria-label="View ${esc(w.brand+' '+w.model)}"><img src="${esc(w.photo)}" alt="" width="360" height="270"></button>
-        <div><p class="pf-micro">${esc(w.brand)}</p><h2>${esc(w.model)}</h2><p>${esc(w.reference)} · ${esc(w.year)}</p>
-        <strong>${esc(pounds(lot.asking))}</strong> asking</div></div>
-        <p>${esc(w.condition)} · ${esc(({full:'Full set',papers:'Papers only',watch:'Watch only'})[w.set])} · ${esc(finish[w.polishing])}</p>
+      const setLabel=({full:'Full set',papers:'Papers only',watch:'Watch only'})[w.set];
+      return `<article class="pf-panel co-listing"><div class="co-identity">
+        <button type="button" class="co-open-photo" data-offer-action="inspect" data-listing="${esc(lot.id)}" aria-label="View ${esc(w.brand+' '+w.model)}">
+          <img src="${esc(w.photo)}" alt="" width="360" height="345"><span class="box-year">${esc(w.year)}</span></button>
+        <div class="co-ident-text"><p class="pf-micro">${esc(w.brand)}</p><h2>${esc(w.model)}</h2>
+          <p>${esc(w.reference)}</p><span class="co-asking"><strong>${esc(pounds(lot.asking))}</strong> asking</span></div></div>
+        <p class="co-listing-facts">${esc(w.condition)} · ${esc(setLabel)}</p>
         <p class="co-status">${esc(labels[lot.status])}${lot.owned?' · '+esc(audiences[lot.audience]):''}</p>
         ${lot.offers.map(b=>offerRow(lot,b)).join('')}
         ${lot.status==='open'?(lot.owned?button('Withdraw listing','withdrawListing',`data-listing="${esc(lot.id)}"`):
@@ -78,7 +85,7 @@
       const target=$('#co-feed');if(!target)return;
       const none={browse:'No watches match this search.',mine:'Your published watches and incoming offers will appear here.',sent:'Offers you make appear here with the seller’s response.'};
       target.innerHTML=`<div class="co-feed-toolbar"><strong>${({browse:'Available watches',mine:'My listings',sent:'My offers'})[feed]}</strong>${button('Refresh','refresh',busy?'disabled':'')}</div>
-        ${error?`<p class="pf-form-error" role="alert">${esc(error)}</p>`:''}
+        ${error?`<p class="pf-form-error" role="alert">${esc(error)}</p>${pairMac()}`:''}
         ${!items.length?`<div class="pf-panel co-empty">${busy?'Loading watches…':error?'Could not load these watches.':esc(none[feed])}</div>`:`<div class="co-grid">${items.map(card).join('')}</div>`}
         ${next?button('Load more','more',busy?'disabled':''):''}`;
     }
@@ -173,7 +180,7 @@
       }catch(e){if(f.isConnected)f.querySelector('#co-error').textContent=e.message;}
       finally{active.sending=false;if(submit.isConnected)submit.disabled=false;}
     });
-    return {request,assessment,photoControls,publication,page,enter,leave};
+    return {request,assessment,photoControls,publication,page,enter,leave,reload:()=>load()};
   }
   root.WatchifyCollector=Object.freeze({create});
 })(globalThis);

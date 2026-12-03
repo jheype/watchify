@@ -5,7 +5,7 @@
 	<key>CFBundleDevelopmentRegion</key>
 	<string>$(DEVELOPMENT_LANGUAGE)</string>
 	<key>CFBundleDisplayName</key>
-	<string>Watchify</string>
+	<string>$(WATCHIFY_DISPLAY_NAME)</string>
 	<key>CFBundleExecutable</key>
 	<string>$(EXECUTABLE_NAME)</string>
 	<key>CFBundleIdentifier</key>
@@ -31,6 +31,8 @@
 	<true/>
 	<key>NSCameraUsageDescription</key>
 	<string>Take a photograph of a watch to add it to your private collection.</string>
+	<key>NSLocalNetworkUsageDescription</key>
+	<string>Connect to the Mac you choose for local watch offers and photo condition reviews.</string>
 	<key>NSPhotoLibraryUsageDescription</key>
 	<string>Choose a watch photograph for your private collection.</string>
 	<key>UIApplicationSceneManifest</key>
@@ -46,7 +48,7 @@
 		<string>WatchifyBackground</string>
 	</dict>
 	<key>UIStatusBarStyle</key>
-	<string>UIStatusBarStyleLightContent</string>
+	<string>UIStatusBarStyleDarkContent</string>
 	<key>UISupportedInterfaceOrientations</key>
 	<array>
 		<string>UIInterfaceOrientationPortrait</string>
@@ -54,7 +56,7 @@
 		<string>UIInterfaceOrientationLandscapeRight</string>
 	</array>
 	<key>UIUserInterfaceStyle</key>
-	<string>Dark</string>
+	<string>Light</string>
 	<key>WKAppBoundDomains</key>
 	<array>
 		<string>watchify-azure.vercel.app</string>

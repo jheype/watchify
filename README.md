@@ -4,7 +4,7 @@ Watchify is a collector’s app for understanding the watches you own: your coll
 
 Version **7.1.0** keeps that interface and adds a SwiftUI/WebKit iPhone app, native file sharing, and automatic cloud refresh between open devices using the same account. The native app's independent version is **1.0**, build **1**. Open [the iPhone project guide](ios/Watchify/README.md) and [the signed distribution steps](ios/Watchify/DISTRIBUTION.md).
 
-**Run the iPhone app locally.** Open `ios/Watchify/Watchify.xcodeproj`, choose the **Watchify** scheme and an iPhone simulator, then press **⌘R**. Debug includes the collector interface, photos, catalogue and three editable example watches. The collection persists on that device. See the [iPhone project guide](ios/Watchify/README.md) for device signing and hosted account testing.
+**Run the iPhone app locally.** Open `ios/Watchify/Watchify.xcodeproj`, choose the **Watchify** scheme and your connected iPhone, select your signing team, then press **⌘R**. Open **Watchify Local** on the phone. Debug includes the collector interface, photos, catalogue and three editable example watches. The collection persists on that device. See the [iPhone project guide](ios/Watchify/README.md) for device signing and hosted account testing.
 
 ### Published 7.1.0 build
 

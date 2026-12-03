@@ -13,6 +13,7 @@ on:
       - "supabase/migrations/**"
       - "package*.json"
       - "tests/collector-market.test.cjs"
+      - "tests/iphone-bridge.test.cjs"
       - ".github/workflows/watchify-ios.yml"
   pull_request:
     paths:
@@ -25,6 +26,7 @@ on:
       - "supabase/migrations/**"
       - "package*.json"
       - "tests/collector-market.test.cjs"
+      - "tests/iphone-bridge.test.cjs"
       - ".github/workflows/watchify-ios.yml"
   workflow_dispatch:
 
@@ -66,7 +68,11 @@ jobs:
                         if device.get("isAvailable") and device["name"].startswith("iPhone")]
           if not candidates:
               raise SystemExit("The selected Xcode image has no available iOS 26 iPhone simulator.")
-          runtime, device = sorted(candidates, key=lambda item: (item[0], item[1]["name"]), reverse=True)[0]
+          def phone_rank(item):
+              runtime, device = item
+              name = device["name"]
+              return (name in ("iPhone 17", "iPhone 16"), "SE" not in name, runtime, name)
+          runtime, device = max(candidates, key=phone_rank)
           with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as output:
               output.write("destination=platform=iOS Simulator,id=" + device["udid"] + "\n")
           print("Testing on " + device["name"] + " / " + runtime)
@@ -75,11 +81,23 @@ jobs:
       - name: Build and run native tests with the local offers service
         run: |
           npm ci --no-audit --no-fund
-          node --test tests/collector-market.test.cjs
+          node --test tests/collector-market.test.cjs tests/iphone-bridge.test.cjs
           npm start > "$RUNNER_TEMP/watchify-service.log" 2>&1 &
           service=$!
-          trap 'kill "$service" 2>/dev/null || true' EXIT
+          pairing_file="$RUNNER_TEMP/watchify-pairing"
+          node - "$pairing_file" <<'JS' &
+          const fs = require('node:fs');
+          const {createIphoneBridge} = require('./server/iphone-bridge.cjs');
+          const bridge = createIphoneBridge({address:'127.0.0.1',localPort:3000});
+          bridge.server.listen(0,'127.0.0.1',()=>fs.writeFileSync(process.argv[2],bridge.pairingCode(),{mode:0o600}));
+          JS
+          bridge=$!
+          trap 'kill "$service" "$bridge" 2>/dev/null || true; rm -f "$pairing_file"' EXIT
           curl --silent --show-error --fail --retry 12 --retry-connrefused --retry-delay 1 http://127.0.0.1:3000/api/session > /dev/null
+          for i in {1..15}; do test -s "$pairing_file" && break; sleep 1; done
+          test -s "$pairing_file"
+          export TEST_RUNNER_WATCHIFY_TEST_PAIR_CODE="$(cat "$pairing_file")"
+          echo "::add-mask::$TEST_RUNNER_WATCHIFY_TEST_PAIR_CODE"
           TEST_RUNNER_WATCHIFY_REQUIRE_TEST_SERVER=1 xcodebuild test \
             -project ios/Watchify/Watchify.xcodeproj \
             -scheme Watchify \
@@ -89,6 +107,18 @@ jobs:
             -derivedDataPath "$RUNNER_TEMP/WatchifyDerivedData" \
             -resultBundlePath "$RUNNER_TEMP/WatchifyTests.xcresult" \
             CODE_SIGNING_ALLOWED=NO
+
+      - name: Verify the local build that Xcode installs on a connected iPhone
+        run: |
+          xcodebuild build -project ios/Watchify/Watchify.xcodeproj -scheme Watchify \
+            -configuration Debug -destination 'generic/platform=iOS' \
+            -derivedDataPath "$RUNNER_TEMP/WatchifyDeviceDerivedData" CODE_SIGNING_ALLOWED=NO
+          app="$RUNNER_TEMP/WatchifyDeviceDerivedData/Build/Products/Debug-iphoneos/Watchify.app"
+          test "$(plutil -extract CFBundleDisplayName raw "$app/Info.plist")" = 'Watchify Local'
+          test "$(plutil -extract CFBundleIdentifier raw "$app/Info.plist")" = 'com.jheype.watchify.local'
+          cmp src/iphone.css "$app/WatchifyLocal/src/iphone.css"
+          cmp src/portfolio.js "$app/WatchifyLocal/src/portfolio.js"
+          test -s "$app/WatchifyLocal/assets/hero-rolex.jpg"
 
       - name: Compile the release app for iPhone without signing
         run: |

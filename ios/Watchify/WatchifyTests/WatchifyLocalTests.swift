@@ -127,11 +127,11 @@ final class WatchifyLocalTests: XCTestCase {
         }
         let accountReachable = try await js("document.querySelector('.pf-top-tools .pf-avatar').getBoundingClientRect().height >= 40")
         XCTAssertTrue(accountReachable, "Settings must be reachable from the iPhone header")
-        func attachScreen(_ name: String) {
-            let capture = UIGraphicsImageRenderer(bounds: window.bounds).image { _ in
-                window.drawHierarchy(in: window.bounds, afterScreenUpdates: true)
-            }
-            let screenshot = XCTAttachment(image: capture)
+        func attachScreen(_ name: String) async throws {
+            let config = WKSnapshotConfiguration()
+            config.afterScreenUpdates = true
+            let image = try await web.takeSnapshot(with: config)
+            let screenshot = XCTAttachment(image: image)
             screenshot.name = name
             screenshot.lifetime = .keepAlways
             add(screenshot)
@@ -142,15 +142,15 @@ final class WatchifyLocalTests: XCTestCase {
             document.querySelector('.dial-grid img').getBoundingClientRect().top < innerHeight
             """)
         XCTAssertTrue(newHome, "The installed application must open the light photographic collection")
-        attachScreen("Watchify collection")
+        try await attachScreen("Watchify collection")
         let homeURL = try XCTUnwrap(web.url)
         XCTAssertTrue(homeURL.isFileURL)
         _ = try await js("location.hash='add/black-bay'; true")
         try await waitUntil("add form") { try await js("!!document.querySelector('#pf-add-submit')") }
-        attachScreen("Watchify add")
+        try await attachScreen("Watchify add")
         _ = try await js("document.querySelector('#pf-add-submit').click(); true")
         try await waitUntil("saved watch") { try await js("location.hash === '#collection/pc-4' && !!document.querySelector('.pf-detail-name')") }
-        attachScreen("Watchify watch")
+        try await attachScreen("Watchify watch")
         _ = try await js("document.querySelector('[href=\"#edit/pc-4\"]').click(); true")
         try await waitUntil("edit form") { try await js("!!document.querySelector('#pf-watch-serial')") }
         _ = try await js("""

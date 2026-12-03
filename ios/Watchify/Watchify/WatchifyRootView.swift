@@ -124,7 +124,7 @@ struct WatchifyRootView: View {
                     .background(WatchifyAppearance.ink, in: RoundedRectangle(cornerRadius: 7))
                     .accessibilityHint("Reopens your saved Watchify workspace.")
                 } else {
-                    Text(session.isLocal ? "Opening your collection" : session.isOffline ? "A connection is needed." : "Opening your collection")
+                    Text(session.isOffline ? "A connection is needed." : "Opening your collection")
                         .font(.system(.largeTitle, design: .default, weight: .semibold))
                         .foregroundStyle(WatchifyAppearance.ink)
                     Text(session.isLocal ? "Reading the collection saved on this iPhone." : session.isOffline

@@ -83,7 +83,7 @@
     }
     function draw(){
       const target=$('#co-feed');if(!target)return;
-      const none={browse:'No watches match this search.',mine:'Your published watches and incoming offers will appear here.',sent:'Offers you make appear here with the seller’s response.'};
+      const none={browse:query||ceiling?'No watches match this search.':'No watches for sale yet. Pieces appear here when their owners list them for Watchify collectors.',mine:'Your published watches and incoming offers will appear here.',sent:'Offers you make appear here with the seller’s response.'};
       target.innerHTML=`<div class="co-feed-toolbar"><strong>${({browse:'Available watches',mine:'My listings',sent:'My offers'})[feed]}</strong>${button('Refresh','refresh',busy?'disabled':'')}</div>
         ${error?`<p class="pf-form-error" role="alert">${esc(error)}</p>${pairMac()}`:''}
         ${!items.length?`<div class="pf-panel co-empty">${busy?'Loading watches…':error?'Could not load these watches.':esc(none[feed])}</div>`:`<div class="co-grid">${items.map(card).join('')}</div>`}

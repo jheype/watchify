@@ -42,6 +42,7 @@ final class WatchifyWebSession: NSObject, ObservableObject {
     #if DEBUG
     let isLocal = !ProcessInfo.processInfo.arguments.contains("-watchify-cloud")
     var localWorkspace = WatchifyLocalWorkspace.shared
+    private var pairingGeneration = UUID()
     #else
     let isLocal = false
     #endif
@@ -520,6 +521,8 @@ extension WatchifyWebSession: WKScriptMessageHandlerWithReply {
                 return
             }
             let generation = contextGeneration
+            if operation == "connect" || operation == "disconnect" { pairingGeneration = UUID() }
+            let attempt = pairingGeneration
             Task {
                 do {
                     switch operation {
@@ -530,7 +533,7 @@ extension WatchifyWebSession: WKScriptMessageHandlerWithReply {
                             return
                         }
                         try await WatchifyLocalService.verify(pairing)
-                        guard generation == contextGeneration else { throw URLError(.cancelled) }
+                        guard generation == contextGeneration, pairingGeneration == attempt else { throw URLError(.cancelled) }
                         try await localWorkspace.storePairing(code)
                     case "disconnect":
                         try await localWorkspace.storePairing(nil)

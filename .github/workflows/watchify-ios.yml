@@ -75,6 +75,7 @@ jobs:
           runtime, device = max(candidates, key=phone_rank)
           with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as output:
               output.write("destination=platform=iOS Simulator,id=" + device["udid"] + "\n")
+              output.write("udid=" + device["udid"] + "\n")
           print("Testing on " + device["name"] + " / " + runtime)
           PY
 
@@ -107,6 +108,23 @@ jobs:
             -derivedDataPath "$RUNNER_TEMP/WatchifyDerivedData" \
             -resultBundlePath "$RUNNER_TEMP/WatchifyTests.xcresult" \
             CODE_SIGNING_ALLOWED=NO
+
+      - name: Open the installed app and verify the visible collection
+        env:
+          PHONE: ${{ steps.simulator.outputs.udid }}
+        run: |
+          app="$RUNNER_TEMP/WatchifyDerivedData/Build/Products/Debug-iphonesimulator/Watchify.app"
+          image="$RUNNER_TEMP/Watchify-iPhone.png"
+          xcrun --sdk macosx swiftc ios/Watchify/verify-launch.swift -o "$RUNNER_TEMP/check-watchify-launch"
+          xcrun simctl bootstatus "$PHONE" -b
+          xcrun simctl install "$PHONE" "$app"
+          xcrun simctl launch --terminate-running-process "$PHONE" com.jheype.watchify.local
+          for attempt in {1..15}; do
+            sleep 2
+            xcrun simctl io "$PHONE" screenshot "$image"
+            if "$RUNNER_TEMP/check-watchify-launch" "$image"; then exit 0; fi
+          done
+          exit 1
 
       - name: Verify the local build that Xcode installs on a connected iPhone
         run: |
@@ -145,6 +163,7 @@ jobs:
           path: |
             ${{ runner.temp }}/WatchifyTests.xcresult
             ${{ runner.temp }}/Watchify-Simulator.zip
+            ${{ runner.temp }}/Watchify-iPhone.png
           if-no-files-found: warn
           retention-days: 7
 

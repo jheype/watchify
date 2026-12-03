@@ -70,7 +70,7 @@
   .pf-app .pf-page-heading h1,.pf-app .pf-detail-name { font: 600 clamp(33px,8.9vw,49px)/1.03 var(--pf-sans); letter-spacing: -.063em; color: var(--pf-ink); }
   .dial-cover { margin: -17px calc(-1 * max(18px,env(safe-area-inset-right))) 0 calc(-1 * var(--gutter)); }
   .dial-box .pf-view-switch { padding: 0; gap: 0; border: 0; border-radius: 0; background: none; }
-  .dial-box .pf-view-switch button { width: 38px; height: 44px; border-radius: 0; color: var(--pf-muted); }
+  .dial-box .pf-view-switch button { width: 44px; height: 44px; border-radius: 0; color: var(--pf-muted); }
   .dial-box .pf-view-switch button[aria-pressed=true] { color: var(--pf-ink); background: transparent; box-shadow: inset 0 -2px var(--pf-ink); }
   .co-collection-search,.co-filter input,.pf-search,.pf-reference-input,.pf-app .pf-market-filters select { background: #fbfaf5; color: var(--pf-ink); border-color: var(--pf-line); border-radius: 5px; }
   .co-collection-search { min-height: 40px; padding: 0 10px; margin: 0; }.co-collection-search input { padding: 0; min-height: 40px; outline-offset: -2px; }
@@ -143,3 +143,5 @@
   .co-filter .co-find:first-child { grid-column: 1; }.co-filter .pf-btn { grid-column: 2; margin: 0; }
   .co-filter .co-price-filter { grid-column: 1/-1; }.pf-app .pf-upload-zone { grid-template-columns: 1fr; }
 }
+
+#pf-photo-error:empty { display: none; }

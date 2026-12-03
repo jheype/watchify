@@ -130,7 +130,12 @@ final class WatchifyLocalTests: XCTestCase {
         func attachScreen(_ name: String) async throws {
             let config = WKSnapshotConfiguration()
             config.afterScreenUpdates = true
-            let image = try await web.takeSnapshot(with: config)
+            let image: UIImage = try await withCheckedThrowingContinuation { continuation in
+                web.takeSnapshot(with: config) { image, error in
+                    if let image { continuation.resume(returning: image) }
+                    else { continuation.resume(throwing: error ?? URLError(.cannotDecodeContentData)) }
+                }
+            }
             let screenshot = XCTAttachment(image: image)
             screenshot.name = name
             screenshot.lifetime = .keepAlways

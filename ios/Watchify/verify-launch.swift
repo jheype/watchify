@@ -6,7 +6,6 @@ guard CommandLine.arguments.count == 2 else { exit(2) }
 let image = URL(fileURLWithPath: CommandLine.arguments[1])
 let request = VNRecognizeTextRequest()
 request.recognitionLevel = .accurate
-request.recognitionLanguages = ["en-GB"]
 let handler = VNImageRequestHandler(url: image)
 try handler.perform([request])
 let text = (request.results ?? [])

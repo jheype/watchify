@@ -39,6 +39,20 @@ final class WatchifyWebSession: NSObject, ObservableObject {
     @Published private(set) var showsPrivacyShield = false
     @Published private(set) var notice: String?
 
+    #if DEBUG
+    let isLocal = !ProcessInfo.processInfo.arguments.contains("-watchify-cloud")
+    var localWorkspace = WatchifyLocalWorkspace.shared
+    #else
+    let isLocal = false
+    #endif
+
+    private func isSessionDocument(_ url: URL?) -> Bool {
+        #if DEBUG
+        if isLocal { return WatchifyLocalDocument.matches(url) }
+        #endif
+        return WatchifyNavigationPolicy.isTrusted(url)
+    }
+
     var blocksContent: Bool { failure != nil || !hasContent }
 
     private weak var webView: WKWebView?
@@ -99,6 +113,7 @@ final class WatchifyWebSession: NSObject, ObservableObject {
             try? FileManager.default.removeItem(at: exportsDirectory)
             Self.cleanedExportsThisLaunch = true
         }
+        guard !isLocal else { return }
         let monitor = NWPathMonitor()
         monitor.pathUpdateHandler = { [weak self] path in
             let offline = path.status != .satisfied
@@ -118,13 +133,20 @@ final class WatchifyWebSession: NSObject, ObservableObject {
     func attach(to controller: WatchifyWebContainerController) -> WKWebView {
         container = controller
         let configuration = WKWebViewConfiguration()
-        configuration.websiteDataStore = .default()
+        configuration.websiteDataStore = isLocal ? .nonPersistent() : .default()
         configuration.limitsNavigationsToAppBoundDomains = true
         configuration.defaultWebpagePreferences.preferredContentMode = .mobile
         configuration.preferences.javaScriptCanOpenWindowsAutomatically = false
         configuration.mediaTypesRequiringUserActionForPlayback = .all
         configuration.userContentController.addScriptMessageHandler(self, contentWorld: .page, name: "watchifyDownload")
-        configuration.userContentController.addScriptMessageHandler(self, contentWorld: .page, name: "watchifyAccountRecovery")
+        if !isLocal {
+            configuration.userContentController.addScriptMessageHandler(self, contentWorld: .page, name: "watchifyAccountRecovery")
+        }
+        #if DEBUG
+        if isLocal {
+            configuration.userContentController.addScriptMessageHandler(self, contentWorld: .page, name: "watchifyLocalWorkspace")
+        }
+        #endif
         let view = WKWebView(frame: .zero, configuration: configuration)
         view.navigationDelegate = self
         view.uiDelegate = self
@@ -158,6 +180,13 @@ final class WatchifyWebSession: NSObject, ObservableObject {
 
     func openInitialPage() {
         failure = nil
+        #if DEBUG
+        if isLocal {
+            guard let entry = WatchifyLocalDocument.url else { failure = .unavailable; return }
+            webView?.loadFileURL(entry, allowingReadAccessTo: entry.deletingLastPathComponent())
+            return
+        }
+        #endif
         webView?.load(URLRequest(url: WatchifyNavigationPolicy.homeURL, cachePolicy: .useProtocolCachePolicy, timeoutInterval: 30))
     }
 
@@ -182,7 +211,7 @@ final class WatchifyWebSession: NSObject, ObservableObject {
     }
 
     private func requestSafeRefresh() {
-        guard sceneActive, hasContent, failure == nil, let webView,
+        guard !isLocal, sceneActive, hasContent, failure == nil, let webView,
               WatchifyNavigationPolicy.isTrusted(webView.url) else { return }
         // A fixed event asks the shared sync layer to check for changes. It
         // never reloads the page or reads account data into the native layer.
@@ -190,6 +219,12 @@ final class WatchifyWebSession: NSObject, ObservableObject {
     }
 
     private func trusted(_ frame: WKFrameInfo, webView: WKWebView) -> Bool {
+        #if DEBUG
+        if isLocal {
+            return frame.isMainFrame && WatchifyLocalDocument.matches(frame.request.url)
+                && WatchifyLocalDocument.matches(webView.url)
+        }
+        #endif
         let origin = frame.securityOrigin
         return WatchifyNavigationPolicy.isTrustedOrigin(scheme: origin.`protocol`, host: origin.host, port: origin.port, mainFrame: frame.isMainFrame)
             && WatchifyNavigationPolicy.isTrusted(frame.request.url)
@@ -304,7 +339,7 @@ final class WatchifyWebSession: NSObject, ObservableObject {
         guard let record = activeExport, record.requestID == requestID else { return }
         activeExport = nil
         try? FileManager.default.removeItem(at: record.directory)
-        let currentContext = contextGeneration == record.generation && WatchifyNavigationPolicy.isTrusted(webView?.url)
+        let currentContext = contextGeneration == record.generation && isSessionDocument(webView?.url)
         if completed && !failed && record.presented && currentContext {
             record.reply(["ok": true, "completed": true, "requestId": requestID.uuidString], nil)
         } else if failed && currentContext {
@@ -313,6 +348,39 @@ final class WatchifyWebSession: NSObject, ObservableObject {
             record.reply(["ok": false, "cancelled": true, "code": "DOWNLOAD_CANCELLED", "requestId": requestID.uuidString], nil)
         }
     }
+
+    #if DEBUG
+    private func handleLocalWorkspace(_ body: Any, reply: @escaping Reply) {
+        guard let fields = body as? [String: Any], let operation = fields["operation"] as? String else {
+            reply(nil, "Invalid workspace request.")
+            return
+        }
+        Task {
+            do {
+                if operation == "read" {
+                    if let record = try await localWorkspace.read() {
+                        reply(["ok": true, "revision": record.revision.uuidString, "payload": record.payload], nil)
+                    } else {
+                        reply(["ok": true, "revision": NSNull(), "payload": NSNull()], nil)
+                    }
+                } else if operation == "save", let payload = fields["payload"] as? String {
+                    let revision = (fields["revision"] as? String).flatMap(UUID.init(uuidString:))
+                    guard revision != nil || fields["revision"] is NSNull else { throw WatchifyLocalWorkspace.Failure.invalid }
+                    let next = try await localWorkspace.save(payload, replacing: revision)
+                    reply(["ok": true, "revision": next.uuidString], nil)
+                } else {
+                    throw WatchifyLocalWorkspace.Failure.invalid
+                }
+            } catch WatchifyLocalWorkspace.Failure.conflict {
+                reply(["ok": false, "message": "Your collection changed. Reopen Watchify before editing again."], nil)
+            } catch WatchifyLocalWorkspace.Failure.tooLarge {
+                reply(["ok": false, "message": "This collection exceeds 32 MB. Try a smaller photograph."], nil)
+            } catch {
+                reply(["ok": false, "message": "Watchify could not access the collection. Unlock your iPhone and check available storage."], nil)
+            }
+        }
+    }
+    #endif
 
     private func openRecovery(reply: @escaping Reply) {
         guard presenter() != nil else {
@@ -343,6 +411,14 @@ final class WatchifyWebSession: NSObject, ObservableObject {
 extension WatchifyWebSession: WKNavigationDelegate {
     func webView(_ webView: WKWebView, decidePolicyFor action: WKNavigationAction, decisionHandler: @escaping @MainActor @Sendable (WKNavigationActionPolicy) -> Void) {
         guard action.targetFrame?.isMainFrame != false else { decisionHandler(.cancel); return }
+        #if DEBUG
+        if isLocal {
+            let allow = action.targetFrame?.isMainFrame == true && !action.shouldPerformDownload
+                && isSessionDocument(action.request.url)
+            decisionHandler(allow ? .allow : .cancel)
+            return
+        }
+        #endif
         let explicitLink = action.navigationType == .linkActivated && trusted(action.sourceFrame, webView: webView)
         switch WatchifyNavigationPolicy.destination(for: action.request.url, explicitLink: explicitLink) {
         case .watchify:
@@ -371,7 +447,7 @@ extension WatchifyWebSession: WKNavigationDelegate {
     }
 
     func webView(_ webView: WKWebView, decidePolicyFor response: WKNavigationResponse, decisionHandler: @escaping @MainActor @Sendable (WKNavigationResponsePolicy) -> Void) {
-        guard response.isForMainFrame, WatchifyNavigationPolicy.isTrusted(response.response.url), response.canShowMIMEType else {
+        guard response.isForMainFrame, isSessionDocument(response.response.url), response.canShowMIMEType else {
             decisionHandler(.cancel)
             return
         }
@@ -405,7 +481,7 @@ extension WatchifyWebSession: WKNavigationDelegate {
 
     func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
         navigationTimeout?.cancel()
-        guard WatchifyNavigationPolicy.isTrusted(webView.url) else { failure = .unavailable; return }
+        guard isSessionDocument(webView.url) else { failure = .unavailable; return }
         failure = nil
         hasContent = true
         notice = nil
@@ -435,7 +511,13 @@ extension WatchifyWebSession: WKScriptMessageHandlerWithReply {
             reject(replyHandler, code: "NATIVE_ORIGIN", message: "This native action is only available inside Watchify.")
             return
         }
-        if message.name == "watchifyAccountRecovery" {
+        #if DEBUG
+        if isLocal && message.name == "watchifyLocalWorkspace" {
+            handleLocalWorkspace(message.body, reply: replyHandler)
+            return
+        }
+        #endif
+        if !isLocal && message.name == "watchifyAccountRecovery" {
             guard NativeAccountRecoveryPolicy.accepts(message.body) else {
                 reject(replyHandler, code: "RECOVERY_INVALID", message: "Watchify could not recognise this recovery request.")
                 return
@@ -470,7 +552,7 @@ extension WatchifyWebSession: WKUIDelegate {
     func webView(_ webView: WKWebView, createWebViewWith configuration: WKWebViewConfiguration, for navigationAction: WKNavigationAction, windowFeatures: WKWindowFeatures) -> WKWebView? {
         // Approved explicit links are handled by the navigation policy. Never
         // create an unguarded second WKWebView for window.open or target=_blank.
-        if navigationAction.targetFrame == nil,
+        if !isLocal, navigationAction.targetFrame == nil,
            navigationAction.navigationType == .linkActivated,
            trusted(navigationAction.sourceFrame, webView: webView),
            WatchifyNavigationPolicy.isTrusted(navigationAction.request.url) {

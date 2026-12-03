@@ -29,7 +29,7 @@ struct WatchifyRootView: View {
                 WatchifyAppearance.background.ignoresSafeArea()
                 VStack(spacing: 12) {
                     wordmark
-                    Text("Your collection stays personal.")
+                    Text("Private collection")
                         .font(.callout)
                         .foregroundStyle(WatchifyAppearance.muted)
                 }
@@ -96,7 +96,7 @@ struct WatchifyRootView: View {
                     Text(failure.title)
                         .font(.system(.largeTitle, design: .serif))
                         .foregroundStyle(WatchifyAppearance.ivory)
-                    Text(failure.message)
+                    Text(session.isLocal ? "Reopen the collection saved on this iPhone." : failure.message)
                         .font(.body)
                         .lineSpacing(5)
                         .foregroundStyle(WatchifyAppearance.muted)
@@ -108,12 +108,12 @@ struct WatchifyRootView: View {
                     }
                     .foregroundStyle(WatchifyAppearance.background)
                     .background(WatchifyAppearance.gold, in: RoundedRectangle(cornerRadius: 7))
-                    .accessibilityHint("Opens the latest Watchify workspace saved to your account.")
+                    .accessibilityHint("Reopens your saved Watchify workspace.")
                 } else {
-                    Text(session.isOffline ? "A connection is needed." : "Your collection awaits.")
+                    Text(session.isLocal ? "Opening your collection" : session.isOffline ? "A connection is needed." : "Your collection awaits.")
                         .font(.system(.largeTitle, design: .serif))
                         .foregroundStyle(WatchifyAppearance.ivory)
-                    Text(session.isOffline
+                    Text(session.isLocal ? "Reading the collection saved on this iPhone." : session.isOffline
                          ? "Connect to the internet to open your Watchify account."
                          : "Opening your private Watchify workspace.")
                         .font(.body)

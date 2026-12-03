@@ -37,6 +37,13 @@
       }
       return `<tr>${cell}${valueCell(watch.valueGBP, 'Full set · Excellent')}<td>${change(move(watch))}</td><td class="pf-spark-column">${spark(model.history({ catalogueId: watch.id, period: '6M' }), watch.change6M)}</td><td class="pf-follow-column">${followButton(watch)}</td></tr>`;
     };
+    const mobileRow = watch => {
+      const regional = tab === 'region' ? `<dl class="pf-pocket-regions">${watch.regions.map(region =>
+        `<div><dt>${esc(({uk:'UK',us:'US',hk:'Hong Kong'})[region.id])}</dt><dd>${esc(money(region.valueGBP))}</dd></div>`).join('')}</dl>` : '';
+      return `<li><div class="pf-pocket-row">${watchCell(watch, null, { owned: owned.has(watch.id) })}
+        <span class="pf-piece-price"><strong>${esc(money(watch.valueGBP))}</strong>${change(move(watch))}</span>
+        ${followButton(watch)}</div>${regional}</li>`;
+    };
     const tabs = [['rising', 'Rising'], ['falling', 'Falling'], ['region', 'By region'], ['following', 'Following']];
     const toolbar = `<div class="pf-market-toolbar"><div class="pf-tabs" role="group" aria-label="Market view">${tabs.map(([value, label]) => `<button type="button" data-pf-action="market-tab" data-value="${value}" aria-pressed="${tab === value}">${label}${value === 'following' && followed.size ? ` <span aria-label="${followed.size} followed references">${followed.size}</span>` : ''}</button>`).join('')}</div><div class="pf-market-filters"><label class="sr-only" for="pf-market-period">Movement period</label><select id="pf-market-period">${[['week','This week'],['month','This month'],['year','This year']].map(([value,label])=>`<option value="${value}"${movePeriod===value?' selected':''}>${label}</option>`).join('')}</select><label class="sr-only" for="pf-market-brand">Filter by brand</label><select id="pf-market-brand"><option value="all"${brand === 'all' ? ' selected' : ''}>All brands</option>${brands.map(name => `<option value="${esc(name)}"${brand === name ? ' selected' : ''}>${esc(name)}</option>`).join('')}</select><label class="pf-search" for="pf-market-query"><span class="sr-only">Search brand, model or reference</span>${icon('search')}<input type="search" id="pf-market-query" maxlength="200" autocomplete="off" placeholder="Search references" value="${esc(query)}"></label></div></div>`;
     const header = tab === 'region'
@@ -46,12 +53,12 @@
     const emptyTitle = noFollowing ? 'Keep an eye on your favourites.' : 'No references in this view.';
     const emptyCopy = noFollowing ? 'Follow a reference with the heart button. It will appear here without being added to your collection.' : 'Try another brand or search term, or switch between rising and falling sample prices.';
     const content = rows.length
-      ? `<div class="pf-table-wrap" tabindex="0" aria-label="${tab === 'region' ? 'Regional price comparison. Scroll horizontally to compare all three markets.' : 'Reference prices'}"><table class="pf-collection-table pf-market-table${tab === 'region' ? ' pf-region-table' : ''}"><caption class="sr-only">Illustrative watch prices, ${esc(dateLabel(asOf))}. Values are examples, not live quotes.</caption><thead><tr>${header}</tr></thead><tbody>${rows.map(tableRow).join('')}</tbody></table></div>`
+      ? `<ul class="pf-pocket-list">${rows.map(mobileRow).join('')}</ul><div class="pf-table-wrap pf-wide-market" tabindex="0" aria-label="${tab === 'region' ? 'Regional price comparison. Scroll horizontally to compare all three markets.' : 'Reference prices'}"><table class="pf-collection-table pf-market-table${tab === 'region' ? ' pf-region-table' : ''}"><caption class="sr-only">Illustrative watch prices, ${esc(dateLabel(asOf))}. Values are examples, not live quotes.</caption><thead><tr>${header}</tr></thead><tbody>${rows.map(tableRow).join('')}</tbody></table></div>`
       : `<div class="pf-panel-body">${empty(emptyTitle, emptyCopy, noFollowing ? '<button type="button" class="pf-btn pf-btn-outline pf-btn-small" data-pf-action="market-tab" data-value="rising">Explore rising references</button>' : '')}</div>`;
     return `<div class="pf-page pf-market-page">
-      ${pageHeading('THE MARKET, IN PERSPECTIVE', 'Market overview', 'Explore the references you care about. Follow the sample movements and compare illustrative regional values.', '<a class="pf-btn pf-btn-outline" href="#analytics/indices">'+icon('analytics')+' Market indices</a>')}
+      ${pageHeading('', 'Market', '', '<a class="pf-btn pf-btn-outline" href="#analytics/indices">'+icon('analytics')+' Market indices</a>')}
       <div class="pf-market-summary" aria-label="Sample market summary">
-        <section class="pf-market-summary-card">${icon('chart')}<span>Sample ${movePeriod} movement</span><h2>${change(average)}</h2><p>Average move across ${catalogue.length} sample references.</p></section>
+        <section class="pf-market-summary-card">${icon('chart')}<span>Average market move</span><h2>${change(average)}</h2><p>${moveLabel} · ${catalogue.length} references</p></section>
         <section class="pf-market-summary-card">${icon('watch')}<span>Leading this sample ${movePeriod}</span><h2>${leading ? esc(leading.brand) : '—'}</h2><p>${leading ? `${esc(leading.model)} · ${change(move(leading))}` : 'No sample references available.'}</p></section>
         <section class="pf-market-summary-card">${icon('heart')}<span>Your watchlist</span><h2>${followed.size}</h2><p>Reference${followed.size === 1 ? '' : 's'} followed privately. Your collection is separate.</p></section>
       </div>
@@ -97,10 +104,10 @@
       }).join('')}</div>`
       : '<p class="pf-rule-list">No price rules yet. Choose a reference and the value you want to keep in view.</p>';
     return `<div class="pf-page pf-alerts-page">
-      ${pageHeading('A QUIETER WAY TO KEEP UP', 'Alerts & insights', 'A private feed for the references you follow and the collection you build.', newRule())}
+      ${pageHeading('', 'Alerts', '', newRule())}
       <div class="pf-example-bar"><span><span class="pf-dot" aria-hidden="true"></span><strong>Sample feed</strong> · ${esc(dateLabel(weekly.asOf))} · Updates stay inside Watchify. No email is sent.</span></div>
       <div class="pf-alert-layout"><section aria-label="Your alert feed"><div class="pf-feed-toolbar"><div class="pf-tabs" role="group" aria-label="Filter alerts">${tabs.map(([value, label]) => `<button type="button" data-pf-action="alert-tab" data-value="${value}" aria-pressed="${tab === value}">${label}${value === 'unread' && unread ? ` <span>${unread}</span>` : ''}</button>`).join('')}</div><button type="button" class="pf-btn-quiet" data-pf-action="mark-all-read"${unread ? '' : ' disabled'}>Mark all as read</button></div><div aria-live="polite">${feed.length ? feed.map(card).join('') : emptyFeed()}</div></section>
-        <aside class="pf-alert-side" aria-label="Digest and price rules"><section class="pf-panel pf-digest"><span class="pf-micro">Your sample week</span><h2>The collection, at a glance.</h2>${digestBody}<div class="pf-digest-footer">${icon('info')}<span>Sample values as of ${esc(dateLabel(weekly.asOf))}. In-app only.</span></div></section><section class="pf-panel pf-rules"><h2>Your price rules <span class="pf-count">${rules.length}</span></h2><p>${prefs.priceAlerts ? 'Compare your targets with the dated sample reference values.' : 'Price alerts are off. Your saved rules are retained.'} No live price monitoring is active.</p>${ruleList}${newRule('pf-btn-small')}</section></aside>
+        <aside class="pf-alert-side" aria-label="Digest and price rules"><section class="pf-panel pf-digest"><span class="pf-micro">Your sample week</span><h2>Weekly digest</h2>${digestBody}<div class="pf-digest-footer">${icon('info')}<span>Sample values as of ${esc(dateLabel(weekly.asOf))}. In-app only.</span></div></section><section class="pf-panel pf-rules"><h2>Your price rules <span class="pf-count">${rules.length}</span></h2><p>${prefs.priceAlerts ? 'Compare your targets with the dated sample reference values.' : 'Price alerts are off. Your saved rules are retained.'} No live price monitoring is active.</p>${ruleList}${newRule('pf-btn-small')}</section></aside>
       </div>
       ${footer()}
     </div>`;

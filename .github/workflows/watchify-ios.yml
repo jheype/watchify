@@ -5,10 +5,16 @@ on:
     branches: [main]
     paths:
       - "ios/**"
+      - "src/**"
+      - "assets/**"
+      - "index.html"
       - ".github/workflows/watchify-ios.yml"
   pull_request:
     paths:
       - "ios/**"
+      - "src/**"
+      - "assets/**"
+      - "index.html"
       - ".github/workflows/watchify-ios.yml"
   workflow_dispatch:
 

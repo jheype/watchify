@@ -40,6 +40,7 @@ body { font: 400 15px/1.5 var(--pf-sans); -webkit-text-size-adjust: 100%; }
 button, input, select, textarea { font-family: var(--pf-sans); }
 button, a, summary { -webkit-tap-highlight-color: transparent; }
 ::selection { color: var(--commerce-ink); background: #dde6ef; }
+.skip-link { color: #ffffff; background: var(--commerce-accent); }
 
 .pf-app h1, .pf-app h2, .pf-app h3,
 .preview-gate h1, .preview-gate h2, .preview-lock h1 {
@@ -156,9 +157,9 @@ button, a, summary { -webkit-tap-highlight-color: transparent; }
   letter-spacing: 0;
   text-transform: none;
 }
-.pf-app input:not([type=checkbox]):not([type=radio]):not([type=file]),
+.pf-app input:where(:not([type=checkbox]):not([type=radio]):not([type=file])),
 .pf-app select, .pf-app textarea,
-#modal input:not([type=checkbox]):not([type=radio]), #modal select, #modal textarea {
+#modal input:where(:not([type=checkbox]):not([type=radio])), #modal select, #modal textarea {
   min-height: 46px;
   max-width: 100%;
   min-width: 0;
@@ -268,10 +269,10 @@ body.pf-app #main { padding-top: 28px; padding-bottom: 30px; }
 .pf-app .pf-view-switch, .pf-app .dial-box .pf-view-switch { display: flex; padding: 2px; gap: 2px; background: var(--commerce-surface); border: 1px solid var(--commerce-line); border-radius: 8px; }
 .pf-app .pf-view-switch button, .pf-app .dial-box .pf-view-switch button { width: 44px; height: 44px; min-width: 44px; color: var(--pf-muted); border-radius: 6px; background: transparent; }
 .pf-app .pf-view-switch button[aria-pressed=true], .pf-app .dial-box .pf-view-switch button[aria-pressed=true] { color: var(--commerce-accent); background: var(--commerce-bg); box-shadow: 0 1px 3px #16202b0c; }
-.pf-app .co-collection-search, .pf-app .pf-search, .pf-app .pf-reference-input { min-height: 46px; padding: 0 12px; border: 1px solid var(--commerce-line); background: var(--commerce-surface); color: var(--commerce-ink); border-radius: 8px; }
+.pf-app .co-collection-search, .pf-app .pf-search, .pf-app .pf-reference-input { position: relative; display: flex; align-items: center; gap: 9px; min-height: 46px; padding: 0 12px; border: 1px solid var(--commerce-line); background: var(--commerce-surface); color: var(--commerce-ink); border-radius: 8px; }
 .pf-app .co-collection-search { margin: 0 0 16px; gap: 9px; }
 .pf-app .co-collection-search input, .pf-app .pf-search input, .pf-app .pf-reference-input input { width: 100%; min-width: 0; min-height: 44px; margin: 0; padding: 10px 0; border: 0; border-radius: 0; background: transparent; font-size: 16px; }
-.pf-app .co-collection-search .icon, .pf-app .pf-search .icon, .pf-app .pf-reference-input > .icon { color: var(--pf-muted); width: 18px; height: 18px; flex: none; }
+.pf-app .co-collection-search .icon, .pf-app .pf-search .icon, .pf-app .pf-reference-input > .icon { position: static; inset: auto; transform: none; color: var(--pf-muted); width: 18px; height: 18px; flex: none; }
 .pf-app .dial-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 24px 16px; margin-top: 0; }
 .pf-app .dial-grid .pf-piece { display: flex; flex-direction: column; align-items: stretch; height: 100%; padding: 0; gap: 0; border: 0; border-radius: 0; background: transparent; }
 .pf-app .dial-grid .pf-piece-photo { display: block; width: 100%; height: 220px; aspect-ratio: auto; border: 0; border-radius: 8px; background: var(--commerce-surface); }
@@ -426,7 +427,7 @@ body.pf-app #main { padding-top: 28px; padding-bottom: 30px; }
 .pf-app .pf-dl { margin: 0; }
 .pf-app .pf-dl > div, #modal .pf-dl > div { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr); align-items: baseline; gap: 16px; padding: 12px 0; border-color: var(--commerce-line); font-size: 14px; }
 .pf-app .pf-dl dt, #modal .pf-dl dt { color: var(--pf-muted); }
-.pf-app .pf-dl dd, #modal .pf-dl dd { margin: 0; color: var(--commerce-ink); text-align: right; overflow-wrap: anywhere; }
+.pf-app .pf-dl dd, #modal .pf-dl dd { margin: 0; max-width: none; color: var(--commerce-ink); text-align: right; overflow-wrap: anywhere; }
 .pf-app .pf-dl dd.pf-service-text { white-space: pre-wrap; }
 .pf-app .pf-remove-watch { min-height: 44px; color: var(--commerce-negative); font-size: 13px; }
 .pf-app .pf-region-heading { gap: 12px; flex-wrap: wrap; }
@@ -509,7 +510,7 @@ body.pf-app #main { padding-top: 28px; padding-bottom: 30px; }
 .pf-app .co-review > strong { font-size: 14px; font-weight: 600; }
 .pf-app .co-review ul { margin: 10px 0; padding-left: 18px; }
 .pf-app .co-review small { color: var(--pf-muted); font-size: 12px; line-height: 1.6; }
-#modal .co-confirm { flex-direction: row; align-items: flex-start; min-height: 44px; gap: 10px; font-weight: 400; }
+#modal .pf-modal-form .co-confirm { flex-direction: row; align-items: flex-start; min-height: 44px; gap: 10px; font-weight: 400; }
 #modal .co-confirm input[type=checkbox] { width: 20px; height: 20px; min-height: 20px; margin-top: 2px; flex: none; }
 
 /* Charts remain useful, with restrained navy and slate marks. */
@@ -722,6 +723,7 @@ body.pf-app #main { padding-top: 28px; padding-bottom: 30px; }
 .preview-form input::placeholder { color: #707b88; }
 .preview-form input:-webkit-autofill { -webkit-text-fill-color: var(--commerce-ink); box-shadow: 0 0 0 1000px var(--commerce-bg) inset; }
 .preview-card .preview-password-help, .preview-card .preview-note, .preview-card .preview-message { font-size: 12px; line-height: 1.6; color: var(--pf-muted); }
+.preview-card .preview-message { color: var(--commerce-ink) !important; background: var(--commerce-accent-soft); border-color: var(--commerce-line); border-radius: 8px; }
 .preview-card .preview-error { color: var(--commerce-negative) !important; font-size: 13px; }
 .preview-auth-links { gap: 10px; }
 .preview-auth-links button { min-height: 44px; color: var(--commerce-accent); font-size: 13px; }

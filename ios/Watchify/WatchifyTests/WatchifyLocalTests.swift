@@ -119,6 +119,15 @@ final class WatchifyLocalTests: XCTestCase {
         func js(_ source: String) async throws -> Bool {
             try await web.evaluateJavaScript(source) as? Bool == true
         }
+        func shareSheetIsReady() -> Bool {
+            guard let sheet = controller.presentedViewController as? UIActivityViewController,
+                  let view = sheet.viewIfLoaded else { return false }
+            // UIKit assigns presentedViewController before its animated presentation ends.
+            // Cancel only after the same visible state a person can interact with.
+            return !sheet.isBeingPresented && !sheet.isBeingDismissed &&
+                sheet.transitionCoordinator == nil && view.window === window &&
+                !view.isHidden && view.bounds.width > 0 && view.bounds.height > 0
+        }
         try await waitUntil("three locally seeded watches") {
             try await js("document.querySelectorAll('.pf-piece').length === 3 && WatchifyNative.available()")
         }
@@ -222,29 +231,38 @@ final class WatchifyLocalTests: XCTestCase {
         try await waitUntil("saved serial") { try await js("document.querySelector('main').innerText.includes('LOCAL-QA')") }
         _ = try await js("location.hash='analytics'; true")
         try await waitUntil("valuation") { try await js("!!document.querySelector('[data-pf-action=\"valuation-report\"]')") }
+        print("Watchify UI: requesting PDF share")
         _ = try await js("document.querySelector('[data-pf-action=\"valuation-report\"]').click(); true")
-        try await waitUntil("native PDF share sheet") { controller.presentedViewController is UIActivityViewController }
+        try await waitUntil("visible native PDF share sheet") { shareSheetIsReady() }
         // Cancelling a share must leave the collection usable for the next export.
+        print("Watchify UI: PDF share presented; cancelling")
         _ = try await js("WatchifyNative.cancelDownloads(); true")
-        try await waitUntil("share sheet dismissal") { controller.presentedViewController == nil }
+        try await waitUntil("share sheet dismissal") { controller.presentedViewController == nil && controller.transitionCoordinator == nil }
+        print("Watchify UI: PDF share dismissed")
         _ = try await js("location.hash='portfolio'; true")
         try await waitUntil("CSV export") { try await js("!!document.querySelector('[data-pf-action=\"export\"]')") }
+        print("Watchify UI: requesting CSV share")
         _ = try await js("document.querySelector('[data-pf-action=\"export\"]').click(); true")
-        try await waitUntil("native CSV share sheet") { controller.presentedViewController is UIActivityViewController }
+        try await waitUntil("visible native CSV share sheet") { shareSheetIsReady() }
+        print("Watchify UI: CSV share presented; cancelling")
         _ = try await js("WatchifyNative.cancelDownloads(); true")
-        try await waitUntil("CSV share sheet dismissal") { controller.presentedViewController == nil }
+        try await waitUntil("CSV share sheet dismissal") { controller.presentedViewController == nil && controller.transitionCoordinator == nil }
+        print("Watchify UI: CSV share dismissed; reopening the local collection")
         _ = try await js("window.previousLocalPage = true; true")
         session.openInitialPage()
         try await waitUntil("reopened four-watch collection") {
             try await js("!window.previousLocalPage && document.querySelectorAll('.pf-piece').length === 4")
         }
+        print("Watchify UI: four saved watches reopened; opening Buy")
         try await followLink(".pf-mobile-nav a[href='#buy']", to: "#buy", showing: ".co-marketplace")
         try await waitUntil("Buy and the collector service bridge") {
             try await js("!!document.getElementById('co-filter') && !!window.webkit.messageHandlers.watchifyCollectorService")
         }
+        print("Watchify UI: Buy visible; waiting for the collector feed response")
         try await waitUntil("collector feed response") {
             try await js("!!document.querySelector('#co-feed .co-feed-toolbar') && !document.querySelector('#co-feed [aria-busy=true]') && !document.querySelector('#co-feed [data-offer-action=refresh]').disabled")
         }
+        print("Watchify UI: collector feed response received")
         if ProcessInfo.processInfo.environment["WATCHIFY_REQUIRE_TEST_SERVER"] == "1" {
             let feedLoaded = try await js("!document.querySelector('#co-feed [role=alert]')")
             XCTAssertTrue(feedLoaded, "The required test service must finish loading Buy without an error")

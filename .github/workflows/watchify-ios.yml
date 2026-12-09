@@ -83,6 +83,11 @@ jobs:
           print("Testing on " + device["name"] + " / " + runtime)
           PY
 
+      - name: Prepare the iPhone simulator
+        env:
+          PHONE: ${{ steps.simulator.outputs.udid }}
+        run: xcrun simctl bootstatus "$PHONE" -b
+
       - name: Build and run native tests with the local offers service
         run: |
           npm ci --no-audit --no-fund
@@ -99,6 +104,22 @@ jobs:
           bridge=$!
           trap 'kill "$service" "$bridge" 2>/dev/null || true; rm -f "$pairing_file"' EXIT
           curl --silent --show-error --fail --retry 12 --retry-connrefused --retry-delay 1 http://127.0.0.1:3000/api/session > /dev/null
+          # The offer database initialises on its first request. A ready session
+          # endpoint alone does not mean the collector feed is ready for UI tests.
+          node <<'JS'
+          const {randomBytes} = require('node:crypto');
+          async function prepareCollector() {
+            const response = await fetch('http://127.0.0.1:3000/api/collector', {
+              method: 'POST',
+              headers: {'Content-Type':'application/json', Authorization:'Bearer wk_local_'+randomBytes(32).toString('hex')},
+              body: JSON.stringify({action:'browse', data:{}})
+            });
+            const result = await response.json();
+            if (!response.ok || !Array.isArray(result.items)) throw new Error('The local collector feed did not become ready.');
+            console.log('The local collector database and browse endpoint are ready.');
+          }
+          prepareCollector().catch(error => { console.error(error.message); process.exitCode = 1; });
+          JS
           for i in {1..15}; do test -s "$pairing_file" && break; sleep 1; done
           test -s "$pairing_file"
           export TEST_RUNNER_WATCHIFY_TEST_PAIR_CODE="$(cat "$pairing_file")"
@@ -112,6 +133,15 @@ jobs:
             -derivedDataPath "$RUNNER_TEMP/WatchifyDerivedData" \
             -resultBundlePath "$RUNNER_TEMP/WatchifyTests.xcresult" \
             CODE_SIGNING_ALLOWED=NO
+
+      - name: Export the actual iPhone test screenshots
+        if: always()
+        run: |
+          if [ -d "$RUNNER_TEMP/WatchifyTests.xcresult" ]; then
+            xcrun xcresulttool export attachments \
+              --path "$RUNNER_TEMP/WatchifyTests.xcresult" \
+              --output-path "$RUNNER_TEMP/WatchifyScreenshots"
+          fi
 
       - name: Open the installed app and verify the visible collection
         env:
@@ -169,6 +199,7 @@ jobs:
           name: Watchify-iOS-${{ github.sha }}
           path: |
             ${{ runner.temp }}/WatchifyTests.xcresult
+            ${{ runner.temp }}/WatchifyScreenshots
             ${{ runner.temp }}/Watchify-Simulator.zip
             ${{ runner.temp }}/Watchify-iPhone.png
           if-no-files-found: warn

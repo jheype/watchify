@@ -542,6 +542,8 @@ body.pf-app #main { padding-top: 28px; padding-bottom: 30px; }
 .pf-app .pf-market-summary-card p, .pf-app .pf-market-summary-card:first-child p { color: var(--pf-muted); font-size: 12px; line-height: 1.5; }
 .pf-app .pf-market-summary-card:first-child .pf-change.pf-positive { color: var(--commerce-positive); }
 .pf-app .pf-market-summary-card:first-child .pf-change.pf-negative { color: var(--commerce-negative); }
+.pf-app .pf-market-summary-card:first-child .pf-change.pf-neutral { color: var(--pf-muted); }
+.pf-app .pf-market-summary-card .pf-change > span { color: inherit; }
 .pf-app .pf-market-toolbar { gap: 16px; padding: 20px; }
 .pf-app .pf-market-filters { gap: 10px; }
 .pf-app .pf-market-filters select { background-color: var(--commerce-bg); color: var(--commerce-ink); border-color: var(--commerce-line); border-radius: 8px; }

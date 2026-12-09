@@ -97,6 +97,7 @@ final class WatchifyLocalTests: XCTestCase {
             if (try? await predicate()) == true { return }
             try await Task.sleep(nanoseconds: 100_000_000)
         }
+        print("Watchify UI timed out: " + name)
         throw NSError(domain: "Watchify.LocalTests", code: 1,
                       userInfo: [NSLocalizedDescriptionKey: "Timed out waiting for " + name])
     }
@@ -221,6 +222,7 @@ final class WatchifyLocalTests: XCTestCase {
                 const card = document.querySelector('.pf-piece');
                 card.scrollIntoView({block: 'center', behavior: 'instant'});
                 window.watchifyCollectionScroll = scrollY;
+                window.watchifyCollectionHash = location.hash;
                 window.watchifySelectedCard = card.getAttribute('href');
                 card.click();
                 return true;
@@ -239,9 +241,10 @@ final class WatchifyLocalTests: XCTestCase {
             """)
         XCTAssertTrue(topBack, "An inner screen must expose a visible 44pt Back control in the top bar")
         try await attachScreen("Watchify Back navigation")
+        print("Watchify UI: returning from watch detail to the original collection URL and scroll position")
         _ = try await js("document.querySelector('#header [data-pf-action=\"nav-back\"]').click(); true")
         try await waitUntil("Back restores the previous collection position") {
-            try await js("location.hash === '#portfolio' && document.querySelectorAll('.pf-piece').length === 3 && Math.abs(scrollY - window.watchifyCollectionScroll) < 3")
+            try await js("location.hash === window.watchifyCollectionHash && document.querySelectorAll('.pf-piece').length === 3 && Math.abs(scrollY - window.watchifyCollectionScroll) < 3")
         }
         _ = try await js("scrollTo({top: 0, behavior: 'instant'}); true")
         _ = try await js("location.hash='add/black-bay'; true")

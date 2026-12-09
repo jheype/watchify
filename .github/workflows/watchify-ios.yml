@@ -14,6 +14,8 @@ on:
       - "package*.json"
       - "tests/collector-market.test.cjs"
       - "tests/iphone-bridge.test.cjs"
+      - "tests/interaction.test.cjs"
+      - "tests/portfolio-mount.test.cjs"
       - ".github/workflows/watchify-ios.yml"
   pull_request:
     paths:
@@ -27,6 +29,8 @@ on:
       - "package*.json"
       - "tests/collector-market.test.cjs"
       - "tests/iphone-bridge.test.cjs"
+      - "tests/interaction.test.cjs"
+      - "tests/portfolio-mount.test.cjs"
       - ".github/workflows/watchify-ios.yml"
   workflow_dispatch:
 
@@ -82,7 +86,7 @@ jobs:
       - name: Build and run native tests with the local offers service
         run: |
           npm ci --no-audit --no-fund
-          node --test tests/collector-market.test.cjs tests/iphone-bridge.test.cjs
+          node --test tests/collector-market.test.cjs tests/iphone-bridge.test.cjs tests/interaction.test.cjs tests/portfolio-mount.test.cjs
           npm start > "$RUNNER_TEMP/watchify-service.log" 2>&1 &
           service=$!
           pairing_file="$RUNNER_TEMP/watchify-pairing"
@@ -135,6 +139,9 @@ jobs:
           test "$(plutil -extract CFBundleDisplayName raw "$app/Info.plist")" = 'Watchify Local'
           test "$(plutil -extract CFBundleIdentifier raw "$app/Info.plist")" = 'com.jheype.watchify.local'
           cmp src/iphone.css "$app/WatchifyLocal/src/iphone.css"
+          cmp src/commerce-ui.css "$app/WatchifyLocal/src/commerce-ui.css"
+          cmp src/commerce-motion.css "$app/WatchifyLocal/src/commerce-motion.css"
+          cmp src/interaction.js "$app/WatchifyLocal/src/interaction.js"
           cmp src/portfolio.js "$app/WatchifyLocal/src/portfolio.js"
           test -s "$app/WatchifyLocal/assets/hero-rolex.jpg"
 

@@ -12,7 +12,7 @@ const source = file => fs.readFileSync(path.join(__dirname, '..', file), 'utf8')
 async function firstAccount(initialHash = '#portfolio') {
   const nodes = new Map();
   const events = { document: new Map(), window: new Map() };
-  const calls = { authenticated: 0, restored: 0, synced: [], fatal: 0, focused: [], blobs: [], downloads: [], revoked: [] };
+  const calls = { authenticated: 0, restored: 0, synced: [], fatal: 0, focused: [], blobs: [], downloads: [], revoked: [], entrances: 0, sheets: 0, notifications: 0 };
   const delayed = new Map();
   const register = (target, name, callback) => {
     if (!events[target].has(name)) events[target].set(name, []);
@@ -45,11 +45,17 @@ async function firstAccount(initialHash = '#portfolio') {
     FormData: class TestFormData { constructor(form) { this.values = form.values; } get(key) { return this.values[key] ?? null; } },
     location: { hash: initialHash },
     WATCHIFY_CONFIG: { mode: 'zeit-preview' },
+    WatchifyMotion: {
+      navigate() { calls.entrances++; },
+      openDialog() { calls.sheets++; },
+      notify() { calls.notifications++; }
+    },
     WatchifyPreview: {
       async authenticate() { calls.authenticated++; return true; },
       async restoreWorkspace(value) { calls.restored++; state = value; },
       assertActive() { if (!activeAccount) throw Object.assign(new Error('The signed-in account changed.'), { code: 'AUTH_CHANGED' }); },
       startSync(options) { calls.syncHooks=options; calls.synced.push(JSON.parse(JSON.stringify(state.portfolio))); },
+      securityPage() { return '<section class="preview-security">Account security</section>'; },
       fatal() { calls.fatal++; }
     },
     document: {
@@ -85,6 +91,7 @@ async function firstAccount(initialHash = '#portfolio') {
   return {
     sandbox, state, calls, navigate,
     html: () => node('#main').innerHTML,
+    header: () => node('#header').innerHTML,
     modal: () => node('#modal').innerHTML,
     toast: () => node('#toast').textContent,
     setField(selector, value) { node(selector).value=value; },
@@ -182,6 +189,46 @@ test('the main-landmark hash left by the sign-in skip link opens the portfolio h
   assert.equal(h.sandbox.document.title, 'Your collection — Watchify');
   assert.match(h.html(), /<svg\b[^>]*role="img"/);
   assert.equal(h.state.portfolio.collection.length, 0);
+});
+
+test('Commerce entrances run on changed routes, not period, currency or background refreshes', async () => {
+  const h = await firstAccount();
+  assert.equal(h.calls.entrances, 0, 'opening the initial collection does not delay its appearance');
+  await h.navigate('#market');
+  assert.equal(h.calls.entrances, 1);
+  await h.navigate('#market');
+  await h.clickAction('market-tab', undefined, 'falling');
+  await h.change('pf-currency', 'EUR');
+  h.calls.syncHooks.onRefresh();
+  assert.equal(h.calls.entrances, 1, 'redrawing the current screen must not replay its transition');
+  await h.navigate('#portfolio');
+  await h.clickAction('period', undefined, '1M');
+  assert.equal(h.calls.entrances, 2);
+});
+
+test('Commerce sheets animate once when opened and remain immediately usable', async () => {
+  const h = await firstAccount();
+  await h.clickAction('data-info');
+  assert.equal(h.calls.sheets, 1);
+  assert.match(h.modal(), /Illustrative|illustrative/);
+  await h.clickAction('data-info');
+  assert.equal(h.calls.sheets, 1, 'updating an open dialog does not replay its entrance');
+  await h.clickAction('close-modal');
+  await h.clickAction('data-info');
+  assert.equal(h.calls.sheets, 2);
+});
+
+test('four Commerce tabs retain the secondary collection and offer destinations', async () => {
+  const h = await firstAccount();
+  const mobile = h.header().match(/<nav class="pf-mobile-nav"[^>]*>(.*?)<\/nav>/s)?.[1];
+  assert.ok(mobile);
+  assert.deepEqual([...mobile.matchAll(/href="([^"]+)"/g)].map(match => match[1]),
+    ['#portfolio', '#buy', '#add', '#settings']);
+  await h.navigate('#settings');
+  for (const destination of ['#market', '#analytics', '#alerts', '#buy/mine', '#buy/sent']) {
+    assert.ok(h.html().includes(`href="${destination}"`), destination + ' remains reachable from Account');
+  }
+  assert.match(h.header(), /href="#settings" aria-current="page"/);
 });
 
 test('an account change blocks a rendered portfolio action before it can mutate private state', async () => {

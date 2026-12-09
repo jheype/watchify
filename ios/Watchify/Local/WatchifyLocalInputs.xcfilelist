@@ -17,6 +17,8 @@ $(SRCROOT)/../../src/collector-mobile.css
 $(SRCROOT)/../../src/collector-offers.js
 $(SRCROOT)/../../src/collector-atlas.css
 $(SRCROOT)/../../src/iphone.css
+$(SRCROOT)/../../src/commerce-ui.css
+$(SRCROOT)/../../src/commerce-motion.css
 $(SRCROOT)/../../src/domain.js
 $(SRCROOT)/../../src/interaction.js
 $(SRCROOT)/../../src/native-bridge.js

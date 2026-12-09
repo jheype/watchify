@@ -29,6 +29,16 @@
   function reveal(element,enabled=true){
     play(element,[{opacity:.6,transform:'translateY(-4px)'},{opacity:1,transform:'translateY(0)'}],180,enabled);
   }
+  function navigate(element){
+    play(element,[{opacity:.72,transform:'translateY(6px)'},{opacity:1,transform:'translateY(0)'}],200);
+  }
+  function openDialog(element){
+    play(element,[{opacity:.65,transform:'translateY(8px)'},{opacity:1,transform:'translateY(0)'}],200);
+  }
+  function notify(element){
+    // Keep the toast's CSS positioning and live-region announcement intact.
+    play(element,[{opacity:.65},{opacity:1}],160);
+  }
   function swapImage(image,src,alt,enabled=true){
     if(!image)return;
     image.alt=alt;
@@ -47,6 +57,7 @@
     if(!event.ctrlKey&&!event.metaKey&&!event.altKey){root.dataset.inputMethod='keyboard';cancelAll();}
   },{capture:true});
   reduced.addEventListener('change',()=>{if(reduced.matches)cancelAll();});
+  document.addEventListener('visibilitychange',()=>{if(document.hidden)cancelAll();});
   window.addEventListener('pagehide',cancelAll);
-  globalThis.WatchifyMotion=Object.freeze({enterStep,reveal,swapImage});
+  globalThis.WatchifyMotion=Object.freeze({enterStep,reveal,swapImage,navigate,openDialog,notify});
 })();

@@ -6,13 +6,21 @@ Watchify is a collector portfolio with a SwiftUI shell and a shared WebKit inter
 
 1. Connect your iPhone to your Mac and open `ios/Watchify/Watchify.xcodeproj` in Xcode 26 or later.
 2. Select **Watchify** and your iPhone as the destination. Choose your Apple team under **Signing & Capabilities**, then press **⌘R**. The default Run configuration is Debug.
-3. Open **Watchify Local**, the cream icon with a dark green W. **Your collection** opens above the photographic watch box. The existing Debug identifier, `com.jheype.watchify.local`, retains previously saved local watches. You can also select an iPhone simulator.
+3. Open **Watchify Local**, the cream icon with a dark green W. The Commerce interface opens **Your collection**, with a compact valuation, search and a photographic watch box. The existing Debug identifier, `com.jheype.watchify.local`, retains previously saved local watches. You can also select an iPhone simulator.
 4. First launch seeds three watches. Add a reference, change its condition or attach a photo under **Edit watch**, then close and reopen the app. Collection, photos, costs, follows, alerts, currency and display name are saved in a protected file on that device.
-5. In **Analytics**, compare the collection with the index, drill into a brand or share a valuation PDF. **Export CSV** is below the watches on Home. **Settings → Restore sample collection** restores the test holdings after confirmation. The in-app weekly digest and its email preview use the bundled market snapshot.
+5. Open **Analytics** from the collection shortcuts or **Account** to compare the collection with the index, drill into a brand or share a valuation PDF. **Export CSV** is below the watches on Home. **Account → Restore sample collection** restores the test holdings after confirmation. The in-app weekly digest and its email preview use the bundled market snapshot.
 
 The eight catalogue references, historical prices, regional comparisons, liquidity and alert examples are illustrative and dated. The portfolio, charts and exports work offline. Open **Buy**, publish a piece or tap **Analyse condition** to use the local test service. Uninstalling the local app removes its saved test data.
 
 To exercise hosted accounts in a Debug build, add `-watchify-cloud` under **Edit Scheme → Run → Arguments** and relaunch from Xcode. Release always uses the hosted service. Local data stays separate from the account workspace.
+
+## Commerce interface
+
+The four iPhone tabs are **Collection**, **Buy**, **Add** and **Account**. Market, Analytics and Alerts remain available through the collection shortcuts, account destinations and alert button. The same white, ink and navy design covers watch details, photo assessment, publication and offer sheets, forms, market data, analytics, alerts, account recovery and the native loading, offline and retry states.
+
+Route changes and newly opened sheets use brief 200ms entrances. Buttons, switches and notifications have restrained feedback; search, currency and period changes do not replay the page entrance. iOS **Settings → Accessibility → Motion → Reduce Motion** disables this movement. The privacy screen covers the collection immediately when the app leaves the foreground.
+
+`src/commerce-ui.css` and `src/commerce-motion.css` are loaded after the existing shared styles. The Debug bundle derives its resources from `index.html`, and the Xcode input/output lists include both stylesheets. The iOS workflow compares the bundled files with source and exercises the actual WebKit screens, offline edits and native exports. A hosted Release account picks up the shared interface when the web source is deployed; rebuilding the native shell alone does not deploy the hosted site.
 
 ## Test photo reviews and offers
 

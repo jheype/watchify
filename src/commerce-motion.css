@@ -1,0 +1,61 @@
+/* Commerce feedback never postpones a route, form submission or sheet dismissal.
+   Page and sheet entrances are explicitly triggered by interaction.js. */
+@media (prefers-reduced-motion: no-preference) {
+  .pf-app .pf-btn,
+  .pf-app .pf-icon-button,
+  .pf-app .pf-mobile-nav a,
+  .pf-app .pf-tabs button,
+  .pf-app .pf-view-toggle button,
+  .preview-gate .btn {
+    transition: background-color 160ms ease, border-color 160ms ease,
+      color 160ms ease, opacity 140ms ease, transform 140ms ease;
+  }
+
+  .pf-app .pf-btn:active:not(:disabled),
+  .pf-app .pf-icon-button:active:not(:disabled),
+  .preview-gate .btn:active:not(:disabled) {
+    transform: scale(.985);
+  }
+
+  .pf-app .pf-mobile-nav a .icon {
+    transition: transform 160ms cubic-bezier(.23,1,.32,1);
+  }
+
+  .pf-app .pf-mobile-nav a:active .icon {
+    transform: translateY(1px) scale(.94);
+  }
+
+  .pf-app .pf-switch input::after {
+    transition: transform 180ms cubic-bezier(.23,1,.32,1), background-color 160ms ease;
+  }
+
+  .pf-app .pf-choice span,
+  .pf-app input,
+  .pf-app select,
+  .pf-app textarea {
+    transition: border-color 160ms ease, background-color 160ms ease, box-shadow 160ms ease;
+  }
+
+  #modal[open]::backdrop {
+    animation: commerce-backdrop-in 160ms ease-out;
+  }
+
+  .pf-app #toast {
+    transition: opacity 180ms ease, transform 180ms cubic-bezier(.23,1,.32,1);
+  }
+}
+
+@keyframes commerce-backdrop-in {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+/* Also covers a preference change while an existing CSS transition is running. */
+@media (prefers-reduced-motion: reduce) {
+  html { scroll-behavior: auto; }
+  *, *::before, *::after {
+    animation: none !important;
+    transition: none !important;
+    scroll-behavior: auto !important;
+  }
+}

@@ -2,10 +2,21 @@ import SwiftUI
 
 enum WatchifyAppearance {
     static let paper = Color("WatchifyBackground")
-    static let ink = Color(red: 24 / 255, green: 41 / 255, blue: 35 / 255)
-    static let panel = Color(red: 232 / 255, green: 235 / 255, blue: 222 / 255)
-    static let muted = Color(red: 79 / 255, green: 92 / 255, blue: 80 / 255)
+    static let ink = Color(red: 22 / 255, green: 32 / 255, blue: 43 / 255)
+    static let panel = Color(red: 244 / 255, green: 245 / 255, blue: 246 / 255)
+    static let muted = Color(red: 91 / 255, green: 101 / 255, blue: 114 / 255)
     static let accent = Color("AccentColor")
+}
+
+private struct WatchifyPressStyle: ButtonStyle {
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .opacity(configuration.isPressed ? 0.86 : 1)
+            .scaleEffect(configuration.isPressed && !reduceMotion ? 0.985 : 1)
+            .animation(reduceMotion ? nil : .easeOut(duration: 0.14), value: configuration.isPressed)
+    }
 }
 
 @MainActor
@@ -22,18 +33,26 @@ struct WatchifyRootView: View {
 
             if session.blocksContent {
                 connectionView
-                    .transition(.opacity)
+                    .transition(.identity)
             }
 
             if session.showsPrivacyShield {
-                WatchifyAppearance.paper.ignoresSafeArea()
-                VStack(spacing: 12) {
-                    wordmark
-                    Text("Private collection")
-                        .font(.callout)
-                        .foregroundStyle(WatchifyAppearance.muted)
+                ZStack {
+                    WatchifyAppearance.paper.ignoresSafeArea()
+                    VStack(spacing: 12) {
+                        wordmark
+                        Text("Private collection")
+                            .font(.callout)
+                            .foregroundStyle(WatchifyAppearance.muted)
+                    }
+                    .accessibilityElement(children: .combine)
                 }
-                .accessibilityElement(children: .combine)
+                .transition(.identity)
+                .transaction { transaction in
+                    // Collection content must be covered immediately when the app leaves the foreground.
+                    transaction.animation = nil
+                    transaction.disablesAnimations = true
+                }
             }
         }
         .safeAreaInset(edge: .top, spacing: 0) {
@@ -46,24 +65,29 @@ struct WatchifyRootView: View {
                     }
                     .font(.footnote)
                     .foregroundStyle(WatchifyAppearance.ink)
-                    .padding(.horizontal, 16)
-                    .padding(.vertical, 10)
+                    .padding(.horizontal, 20)
+                    .padding(.vertical, 12)
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .background(WatchifyAppearance.panel)
                     .accessibilityElement(children: .combine)
                 } else if let notice = session.notice {
-                    HStack(alignment: .top, spacing: 9) {
+                    HStack(alignment: .center, spacing: 9) {
                         Text(notice).fixedSize(horizontal: false, vertical: true)
                         Spacer(minLength: 0)
                         Button { session.clearNotice() } label: {
                             Image(systemName: "xmark")
+                                .font(.system(size: 13, weight: .semibold))
+                                .frame(width: 44, height: 44)
+                                .contentShape(Rectangle())
                         }
+                        .buttonStyle(WatchifyPressStyle())
                         .accessibilityLabel("Dismiss notice")
-                        .padding(4)
                     }
                     .font(.footnote)
                     .foregroundStyle(WatchifyAppearance.ink)
-                    .padding(12)
+                    .padding(.leading, 20)
+                    .padding(.trailing, 8)
+                    .padding(.vertical, 6)
                     .background(WatchifyAppearance.panel)
                 }
             }
@@ -88,8 +112,8 @@ struct WatchifyRootView: View {
             }
             .frame(width: 32, height: 32)
             Text("Watchify")
-                .font(.system(.title, design: .default, weight: .semibold))
-                .tracking(-1.5)
+                .font(.system(.title2, design: .default, weight: .semibold))
+                .tracking(-0.6)
         }
         .foregroundStyle(WatchifyAppearance.ink)
         .accessibilityElement(children: .ignore)
@@ -98,17 +122,17 @@ struct WatchifyRootView: View {
 
     private var connectionView: some View {
         ScrollView {
-            VStack(alignment: .leading, spacing: 24) {
+            VStack(alignment: .leading, spacing: 20) {
                 wordmark
                 Divider()
 
                 if let failure = session.failure {
                     Image(systemName: failure.symbol)
-                        .font(.system(size: 30, weight: .light))
+                        .font(.system(size: 28, weight: .regular))
                         .foregroundStyle(WatchifyAppearance.accent)
                         .accessibilityHidden(true)
                     Text(failure.title)
-                        .font(.system(.largeTitle, design: .default, weight: .semibold))
+                        .font(.system(.title2, design: .default, weight: .semibold))
                         .foregroundStyle(WatchifyAppearance.ink)
                     Text(session.isLocal ? "Reopen the collection saved on this iPhone." : failure.message)
                         .font(.body)
@@ -121,11 +145,12 @@ struct WatchifyRootView: View {
                             .padding(.vertical, 15)
                     }
                     .foregroundStyle(WatchifyAppearance.paper)
-                    .background(WatchifyAppearance.ink, in: RoundedRectangle(cornerRadius: 7))
+                    .background(WatchifyAppearance.ink, in: RoundedRectangle(cornerRadius: 8))
+                    .buttonStyle(WatchifyPressStyle())
                     .accessibilityHint("Reopens your saved Watchify workspace.")
                 } else {
                     Text(session.isOffline ? "A connection is needed." : "Opening your collection")
-                        .font(.system(.largeTitle, design: .default, weight: .semibold))
+                        .font(.system(.title2, design: .default, weight: .semibold))
                         .foregroundStyle(WatchifyAppearance.ink)
                     Text(session.isLocal ? "Reading the collection saved on this iPhone." : session.isOffline
                          ? "Connect to the internet to open your Watchify account."
@@ -137,7 +162,8 @@ struct WatchifyRootView: View {
                         .accessibilityLabel("Opening Watchify")
                 }
             }
-            .padding(28)
+            .padding(.horizontal, 20)
+            .padding(.vertical, 28)
             .frame(maxWidth: 520, alignment: .leading)
             .frame(maxWidth: .infinity, minHeight: 420, alignment: .center)
         }

@@ -53,13 +53,17 @@
         <a class="pf-text-link" href="#buy/mine">My listings</a></section>`;
     }
     const tabs=[['browse','Browse'],['mine','My listings'],['sent','Sent offers']];
+    const brands=[...new Set(model.catalogue().map(watch=>watch.brand))].sort((a,b)=>a.localeCompare(b));
+    const brandButtons=()=>[['','All brands'],...brands.map(brand=>[brand,brand])].map(([value,label])=>
+      `<button type="button" data-offer-action="filter-brand" data-brand="${esc(value)}" aria-pressed="${query.toLocaleLowerCase('en-GB')===value.toLocaleLowerCase('en-GB')}">${esc(label)}</button>`).join('');
     function page(tab) {
-      return `<div class="pf-page-heading"><div><h1>Buy</h1></div></div>
+      return `<div class="co-marketplace" data-feed="${esc(tab)}"><div class="pf-page-heading"><div><h1>Buy</h1><p>${({browse:'Watches offered by collectors.',mine:'Your published watches and incoming offers.',sent:'Keep track of your offers.'})[tab]}</p></div></div>
         <nav class="co-tabs" aria-label="Buying and selling">${tabs.map(([key,label])=>`<a href="#buy/${key}" ${tab===key?'aria-current="page"':''}>${label}</a>`).join('')}</nav>
         ${tab==='browse'?`<form id="co-filter" class="co-filter"><label class="co-find"><span class="sr-only">Search listings</span><input name="query" type="search" maxlength="100" placeholder="Brand, model or reference" value="${esc(query)}"></label>
           <button type="submit" class="pf-btn pf-btn-outline pf-btn-small">Search</button>
-          <details class="co-price-filter" ${ceiling?'open':''}><summary>${ceiling?'Up to '+esc(pounds(Math.round(Number(ceiling)*100))):'Price filter'}</summary><label>Maximum price · GBP<input name="ceiling" type="number" step="0.01" min="0.01" max="10000000" placeholder="Any price" value="${esc(ceiling)}"></label></details></form>`:''}
-        <div id="co-feed" aria-live="polite"></div>`;
+          <details class="co-price-filter" ${ceiling?'open':''}><summary>${ceiling?'Up to '+esc(pounds(Math.round(Number(ceiling)*100))):'Price filter'}</summary><label>Maximum price · GBP<input name="ceiling" type="number" inputmode="decimal" step="0.01" min="0.01" max="10000000" placeholder="Any price" value="${esc(ceiling)}"></label></details></form>
+          <div class="co-brand-filters" id="co-brand-filters" role="group" aria-label="Search listings by brand">${brandButtons()}</div>`:''}
+        <div id="co-feed" data-feed="${esc(tab)}" aria-live="polite"></div></div>`;
     }
     function offerRow(lot,b){
       const args=`data-listing="${esc(lot.id)}" data-offer="${esc(b.id)}"`;
@@ -70,10 +74,10 @@
     function card(lot){
       const w=lot.watch;
       const setLabel=({full:'Full set',papers:'Papers only',watch:'Watch only'})[w.set];
-      return `<article class="pf-panel co-listing"><div class="co-identity">
+      return `<article class="pf-panel co-listing" data-listing-status="${esc(lot.status)}"><div class="co-identity">
         <button type="button" class="co-open-photo" data-offer-action="inspect" data-listing="${esc(lot.id)}" aria-label="View ${esc(w.brand+' '+w.model)}">
           <img src="${esc(w.photo)}" alt="" width="360" height="345"><span class="box-year">${esc(w.year)}</span></button>
-        <div class="co-ident-text"><p class="pf-micro">${esc(w.brand)}</p><h2>${esc(w.model)}</h2>
+        <div class="co-ident-text"><p class="pf-micro">${esc(w.brand)}</p><h2><button class="co-listing-name" type="button" data-offer-action="inspect" data-listing="${esc(lot.id)}">${esc(w.model)}</button></h2>
           <p>${esc(w.reference)}</p><span class="co-asking"><strong>${esc(pounds(lot.asking))}</strong> asking</span></div></div>
         <p class="co-listing-facts">${esc(w.condition)} · ${esc(setLabel)}</p>
         <p class="co-status">${esc(labels[lot.status])}${lot.owned?' · '+esc(audiences[lot.audience]):''}</p>
@@ -84,9 +88,10 @@
     function draw(){
       const target=$('#co-feed');if(!target)return;
       const none={browse:query||ceiling?'No watches match this search.':'No watches for sale yet. Pieces appear here when their owners list them for Watchify collectors.',mine:'Your published watches and incoming offers will appear here.',sent:'Offers you make appear here with the seller’s response.'};
-      target.innerHTML=`<div class="co-feed-toolbar"><strong>${({browse:'Available watches',mine:'My listings',sent:'My offers'})[feed]}</strong>${button('Refresh','refresh',busy?'disabled':'')}</div>
+      const filters=$('#co-brand-filters');if(filters)filters.innerHTML=brandButtons();
+      target.innerHTML=`<div class="co-feed-toolbar"><strong>${({browse:'Available watches',mine:'My listings',sent:'My offers'})[feed]}${items.length?` <span class="co-result-count">${items.length}${next?'+':''}</span>`:''}</strong>${button('Refresh','refresh',busy?'disabled':'')}</div>
         ${error?`<p class="pf-form-error" role="alert">${esc(error)}</p>${pairMac()}`:''}
-        ${!items.length?`<div class="pf-panel co-empty">${busy?'Loading watches…':error?'Could not load these watches.':esc(none[feed])}</div>`:`<div class="co-grid">${items.map(card).join('')}</div>`}
+        ${!items.length?`<div class="pf-panel co-empty"${busy?' aria-busy="true"':''}><span class="co-empty-symbol" aria-hidden="true"><svg class="icon" viewBox="0 0 24 24"><path d="M9 2h6l1 5M9 22h6l1-5M8 7l1-5M8 17l1 5M7 7h10v10H7zM12 9v3l2 2"/></svg></span><p>${busy?'Loading watches…':error?'Could not load these watches.':esc(none[feed])}</p>${!busy&&!error&&feed==='mine'?'<a class="pf-text-link" href="#portfolio">Choose a watch from your collection</a>':''}</div>`:`<div class="co-grid" data-feed="${esc(feed)}">${items.map(card).join('')}</div>`}
         ${next?button('Load more','more',busy?'disabled':''):''}`;
     }
     async function load(more=false){
@@ -120,6 +125,12 @@
       try{
         assertActive();
         if(action==='refresh'||action==='more'){void load(action==='more');return;}
+        if(action==='filter-brand'){
+          const brand=el.dataset.brand;
+          if(brand!==''&&!brands.includes(brand))return;
+          query=brand;const search=$('#co-filter input[name="query"]');if(search)search.value=query;
+          items=[];next=null;void load();return;
+        }
         const lot=items.find(x=>x.id===el.dataset.listing),offer=lot?.offers.find(x=>x.id===el.dataset.offer);
         if(action==='publish'){
           const entry=model.collection().find(e=>e.id===el.dataset.entry);
@@ -136,12 +147,13 @@
         if(!lot)return;
         if(action==='inspect'){
           const w=lot.watch;
-          modal(w.brand+' '+w.model,`<img class="co-inspect-photo" src="${esc(w.photo)}" alt="${esc(w.brand+' '+w.model)}"><dl class="pf-dl">${[
-            ['Asking price',pounds(lot.asking)],['Reference',w.reference],['Year',w.year],['Condition',w.condition],
+          modal(w.brand+' '+w.model,`<div class="co-inspection"><img class="co-inspect-photo" src="${esc(w.photo)}" alt="${esc(w.brand+' '+w.model)}"><div class="co-inspect-summary"><p class="co-inspect-reference">${esc(w.reference)} · ${esc(w.year)}</p><p class="co-inspect-price"><span>Asking price</span><strong>${esc(pounds(lot.asking))}</strong></p><span class="co-status">${esc(labels[lot.status])}</span></div><dl class="pf-dl">${[
+            ['Reference',w.reference],['Year',w.year],['Condition',w.condition],
             ['Set',({full:'Full set',papers:'Papers only',watch:'Watch only'})[w.set]],['Polishing',finish[w.polishing]],
             ['Wear history',({unworn:'Never worn',worn:'Previously worn',unknown:'Unknown'})[w.wearHistory]||'Unknown'],['Visible wear',w.visibleWear||'Unknown']
           ].map(([label,value])=>`<div><dt>${esc(label)}</dt><dd>${esc(value)}</dd></div>`).join('')}</dl>
-            ${!lot.owned&&!lot.offers.length&&lot.status==='open'?button('Make an offer','bid',`data-listing="${esc(lot.id)}"`,true):''}`);
+            ${lot.offers.map(b=>offerRow(lot,b)).join('')}
+            ${!lot.owned&&!lot.offers.length&&lot.status==='open'?button('Make an offer','bid',`data-listing="${esc(lot.id)}"`,true):''}</div>`);
           return;
         }
         if(action==='bid'){

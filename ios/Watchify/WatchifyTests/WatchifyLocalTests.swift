@@ -125,9 +125,63 @@ final class WatchifyLocalTests: XCTestCase {
         try await waitUntil("offline reference photographs") {
             try await js("[...document.querySelectorAll('.pf-piece-photo img')].every(img => img.complete && img.naturalWidth > 0)")
         }
-        let accountReachable = try await js("document.querySelector('.pf-top-tools .pf-avatar').getBoundingClientRect().height >= 40")
-        XCTAssertTrue(accountReachable, "Settings must be reachable from the iPhone header")
+        let accountReachable = try await js("""
+            (() => {
+                const link = document.querySelector('.pf-top-tools .pf-avatar');
+                const rect = link?.getBoundingClientRect();
+                return link?.getAttribute('href') === '#settings' &&
+                    rect.width >= 44 && rect.height >= 44 && rect.top >= 0 && rect.bottom <= innerHeight;
+            })()
+            """)
+        XCTAssertTrue(accountReachable, "Account must have a visible 44pt target in the iPhone header")
+        let mobileNavigation = try await js("""
+            (() => {
+                const links = [...document.querySelectorAll('.pf-mobile-nav a')];
+                const targets = ['#portfolio', '#buy', '#add', '#settings'];
+                const labels = ['Collection', 'Buy', 'Add', 'Account'];
+                return links.length === targets.length && links.every((link, index) => {
+                    const rect = link.getBoundingClientRect();
+                    return link.getAttribute('href') === targets[index] &&
+                        link.textContent.trim() === labels[index] && rect.width >= 44 && rect.height >= 44 &&
+                        rect.top >= 0 && rect.bottom <= innerHeight + 1;
+                });
+            })()
+            """)
+        XCTAssertTrue(mobileNavigation, "The four primary Commerce tabs must be visible and reachable")
+        func assertMobileLayout(_ name: String) async throws {
+            let visible = try await js("""
+                (() => {
+                    const heading = document.querySelector('main h1');
+                    const rect = heading?.getBoundingClientRect();
+                    return rect && rect.width > 0 && rect.height > 0 && rect.top >= 0 &&
+                        rect.bottom < innerHeight && getComputedStyle(heading).visibility === 'visible';
+                })()
+                """)
+            XCTAssertTrue(visible, "\(name) must display its page heading on the iPhone")
+            let fits = try await js("document.scrollingElement.scrollWidth <= document.documentElement.clientWidth + 1")
+            XCTAssertTrue(fits, "\(name) must not cause document-level horizontal scrolling")
+        }
+        func followLink(_ selector: String, to route: String, showing content: String) async throws {
+            let clicked = try await js("""
+                (() => {
+                    const link = document.querySelector("\(selector)");
+                    if (!link) return false;
+                    link.scrollIntoView({block: 'center'});
+                    const rect = link.getBoundingClientRect();
+                    if (rect.width <= 0 || rect.height <= 0) return false;
+                    link.click();
+                    return true;
+                })()
+                """)
+            XCTAssertTrue(clicked, "A visible link must open \(route)")
+            try await waitUntil(route + " content") {
+                try await js("location.hash === '\(route)' && !!document.querySelector('\(content)')")
+            }
+        }
         func attachScreen(_ name: String) async throws {
+            try await waitUntil(name + " transition") {
+                try await js("!document.getAnimations().some(animation => animation.playState === 'running' && Number.isFinite(animation.effect?.getComputedTiming().endTime))")
+            }
             let config = WKSnapshotConfiguration()
             config.afterScreenUpdates = true
             let image: UIImage = try await withCheckedThrowingContinuation { continuation in
@@ -142,19 +196,22 @@ final class WatchifyLocalTests: XCTestCase {
             add(screenshot)
         }
         let newHome = try await js("""
-            document.querySelector('.dial-grid') !== null &&
-            getComputedStyle(document.body).backgroundColor === 'rgb(247, 245, 238)' &&
+            document.querySelector('.commerce-collection .commerce-collection-summary') !== null &&
+            getComputedStyle(document.body).backgroundColor === 'rgb(255, 255, 255)' &&
             document.querySelector('.dial-grid img').getBoundingClientRect().top < innerHeight
             """)
-        XCTAssertTrue(newHome, "The installed application must open the light photographic collection")
+        XCTAssertTrue(newHome, "The installed application must open the white Commerce collection with its watches visible")
+        try await assertMobileLayout("Collection")
         try await attachScreen("Watchify collection")
         let homeURL = try XCTUnwrap(web.url)
         XCTAssertTrue(homeURL.isFileURL)
         _ = try await js("location.hash='add/black-bay'; true")
         try await waitUntil("add form") { try await js("!!document.querySelector('#pf-add-submit')") }
+        try await assertMobileLayout("Add watch")
         try await attachScreen("Watchify add")
         _ = try await js("document.querySelector('#pf-add-submit').click(); true")
         try await waitUntil("saved watch") { try await js("location.hash === '#collection/pc-4' && !!document.querySelector('.pf-detail-name')") }
+        try await assertMobileLayout("Watch detail")
         try await attachScreen("Watchify watch")
         _ = try await js("document.querySelector('[href=\"#edit/pc-4\"]').click(); true")
         try await waitUntil("edit form") { try await js("!!document.querySelector('#pf-watch-serial')") }
@@ -175,18 +232,48 @@ final class WatchifyLocalTests: XCTestCase {
         _ = try await js("document.querySelector('[data-pf-action=\"export\"]').click(); true")
         try await waitUntil("native CSV share sheet") { controller.presentedViewController is UIActivityViewController }
         _ = try await js("WatchifyNative.cancelDownloads(); true")
+        try await waitUntil("CSV share sheet dismissal") { controller.presentedViewController == nil }
         _ = try await js("window.previousLocalPage = true; true")
         session.openInitialPage()
         try await waitUntil("reopened four-watch collection") {
             try await js("!window.previousLocalPage && document.querySelectorAll('.pf-piece').length === 4")
         }
-        _ = try await js("location.hash='buy'; true")
+        try await followLink(".pf-mobile-nav a[href='#buy']", to: "#buy", showing: ".co-marketplace")
         try await waitUntil("Buy and the collector service bridge") {
             try await js("!!document.getElementById('co-filter') && !!window.webkit.messageHandlers.watchifyCollectorService")
         }
-        _ = try await js("location.hash='add/santos'; true")
+        try await waitUntil("collector feed response") {
+            try await js("!!document.querySelector('#co-feed .co-feed-toolbar') && !document.querySelector('#co-feed [aria-busy=true]') && !document.querySelector('#co-feed [data-offer-action=refresh]').disabled")
+        }
+        if ProcessInfo.processInfo.environment["WATCHIFY_REQUIRE_TEST_SERVER"] == "1" {
+            let feedLoaded = try await js("!document.querySelector('#co-feed [role=alert]')")
+            XCTAssertTrue(feedLoaded, "The required test service must finish loading Buy without an error")
+        }
+        try await assertMobileLayout("Buy")
+        try await attachScreen("Watchify Buy")
+        try await followLink(".pf-mobile-nav a[href='#settings']", to: "#settings", showing: "#pf-profile-form")
+        try await assertMobileLayout("Account")
+        try await attachScreen("Watchify Account")
+        for (route, content, name) in [
+            ("market", ".pf-market-page", "Market"),
+            ("analytics", ".an-page", "Analytics"),
+            ("alerts", ".pf-alerts-page", "Alerts")
+        ] {
+            if route != "market" {
+                try await followLink(".pf-mobile-nav a[href='#settings']", to: "#settings", showing: "#pf-profile-form")
+            }
+            try await followLink(".commerce-account-links a[href='#\(route)']", to: "#\(route)", showing: content)
+            try await assertMobileLayout(name)
+            try await attachScreen("Watchify " + name)
+        }
+        try await followLink(".pf-mobile-nav a[href='#add']", to: "#add", showing: "#pf-add-submit")
         try await waitUntil("visible photo assessment entry point") {
             try await js("!!document.getElementById('co-review-controls') && document.getElementById('pf-watch-photo').closest('details') === null")
+        }
+        try await assertMobileLayout("Add watch")
+        try await followLink(".pf-mobile-nav a[href='#portfolio']", to: "#portfolio", showing: ".commerce-collection")
+        try await waitUntil("four watches after navigating the Commerce tabs") {
+            try await js("document.querySelectorAll('.pf-piece').length === 4")
         }
         let stored = try await session.localWorkspace.read()
         XCTAssertTrue(stored?.payload.contains("LOCAL-QA") == true)

@@ -9,10 +9,10 @@ const source = file => fs.readFileSync(path.join(__dirname, '..', file), 'utf8')
 // Real app bootstrap, compatibility stores, portfolio/analytics models and views. The DOM
 // stub only records rendered markup and registered events; it supplies no prices
 // or collection records and never replaces the model's validation.
-async function firstAccount(initialHash = '#portfolio') {
+async function firstAccount(initialHash = '#portfolio', { nativePersistence = false } = {}) {
   const nodes = new Map();
-  const events = { document: new Map(), window: new Map() };
-  const calls = { authenticated: 0, restored: 0, synced: [], fatal: 0, focused: [], blobs: [], downloads: [], revoked: [], entrances: 0, sheets: 0, notifications: 0 };
+  const events = { document: new Map(), window: new Map(), modal: new Map() };
+  const calls = { authenticated: 0, restored: 0, synced: [], fatal: 0, focused: [], blobs: [], downloads: [], revoked: [], entrances: 0, directions: [], outgoing: [], sheets: 0, sheetExits: 0, notifications: 0, scrolls: [], historyBack: 0 };
   const delayed = new Map();
   const register = (target, name, callback) => {
     if (!events[target].has(name)) events[target].set(name, []);
@@ -24,14 +24,14 @@ async function firstAccount(initialHash = '#portfolio') {
       nodes.set(selector, {
         innerHTML: '', textContent: '', open: false,
         classList: { add: (...values) => values.forEach(value => classes.add(value)), remove: value => classes.delete(value) },
-        addEventListener() {}, focus() { calls.focused.push(selector); }, close() { this.open = false; },
+        addEventListener(name,callback) { if(selector==='#modal')register('modal',name,callback); }, focus() { calls.focused.push(selector); }, close() { this.open = false; },
         showModal() { this.open = true; }, querySelector: child => node(selector + ' ' + child)
       });
     }
     return nodes.get(selector);
   };
   const experience = source('index.html').match(/data-watchify-experience="([^"]+)"/)?.[1];
-  let state, activeAccount = true;
+  let state, activeAccount = true,commitBarrier=null,collectorResponse=()=>Promise.resolve({items:[],next:null});
   const sandbox = {
     URL: class TestURL extends URL {
       static createObjectURL(blob) { calls.blobs.push(blob); return 'blob:report-' + calls.blobs.length; }
@@ -44,10 +44,14 @@ async function firstAccount(initialHash = '#portfolio') {
     clearTimeout(id) { if (!delayed.delete(id)) clearTimeout(id); },
     FormData: class TestFormData { constructor(form) { this.values = form.values; } get(key) { return this.values[key] ?? null; } },
     location: { hash: initialHash },
+    scrollY: 0,
     WATCHIFY_CONFIG: { mode: 'zeit-preview' },
     WatchifyMotion: {
-      navigate() { calls.entrances++; },
+      prepareNavigation() { calls.outgoing.push(node('#main').innerHTML); return {}; },
+      cancelNavigation() {},
+      navigate(element, options) { calls.entrances++; calls.directions.push(options.direction); },
       openDialog() { calls.sheets++; },
+      closeDialog() { calls.sheetExits++; },
       notify() { calls.notifications++; }
     },
     WatchifyPreview: {
@@ -56,6 +60,7 @@ async function firstAccount(initialHash = '#portfolio') {
       assertActive() { if (!activeAccount) throw Object.assign(new Error('The signed-in account changed.'), { code: 'AUTH_CHANGED' }); },
       startSync(options) { calls.syncHooks=options; calls.synced.push(JSON.parse(JSON.stringify(state.portfolio))); },
       securityPage() { return '<section class="preview-security">Account security</section>'; },
+      collectorRequest() { return collectorResponse(); },
       fatal() { calls.fatal++; }
     },
     document: {
@@ -70,16 +75,48 @@ async function firstAccount(initialHash = '#portfolio') {
       addEventListener: (name, callback) => register('document', name, callback)
     },
     addEventListener: (name, callback) => register('window', name, callback),
-    scrollTo() {}
+    scrollTo(options) { calls.scrolls.push(options.top); sandbox.scrollY=options.top; }
+  };
+  // Include an unrelated browser entry: an app Back control must never use it as its fallback.
+  const historyEntries=[{hash:'#outside-watchify',state:{external:true}},{hash:initialHash,state:null}];
+  let historyIndex=1,delayTraversal=false;
+  const pendingTraversals=[];
+  function traverseHistory(delta) {
+    const index=historyIndex+delta;if(index<0||index>=historyEntries.length)return;
+    historyIndex=index;sandbox.location.hash=historyEntries[index].hash;
+    for(const callback of events.window.get('hashchange')||[])callback();
+  }
+  sandbox.history={
+    get state(){return historyEntries[historyIndex].state;},
+    get length(){return historyEntries.length;},
+    scrollRestoration:'auto',
+    replaceState(state,unused,hash){
+      historyEntries[historyIndex]={state,hash:hash===undefined?historyEntries[historyIndex].hash:hash};
+      sandbox.location.hash=historyEntries[historyIndex].hash;
+    },
+    back(){calls.historyBack++;if(delayTraversal)pendingTraversals.push(-1);else traverseHistory(-1);},
+    forward(){traverseHistory(1);}
   };
   sandbox.window = sandbox;
   vm.createContext(sandbox);
   for (const file of ['domain', 'data', 'workspace-store', 'community', 'business', 'profile', 'member', 'portfolio-model', 'analytics-model', 'portfolio-views', 'analytics-views', 'vendor/pdf-lib.min', 'valuation-report', 'collector-offers', 'portfolio']) {
     vm.runInContext(source('src/' + file + '.js'), sandbox, { filename: file + '.js' });
   }
+  if(nativePersistence){
+    const mount=sandbox.WatchifyPortfolio.mount;
+    sandbox.WatchifyPortfolio={mount(options){
+      options.state.member||={profile:{nickname:'Collector'}};
+      // Keep the real model mutation and validation; delay only its native persistence acknowledgement.
+      return mount({...options,local:{async commit(operation){const result=operation();if(commitBarrier)await commitBarrier;return result;}}});
+    }};
+  }
   await vm.runInContext(source('src/app.js'), sandbox, { filename: 'app.js' });
   sandbox.__testState = state;
   async function navigate(hash) {
+    if(historyEntries[historyIndex].hash!==hash){
+      historyEntries.splice(historyIndex+1);
+      historyEntries.push({hash,state:historyEntries[historyIndex].state});historyIndex++;
+    }
     sandbox.location.hash = hash;
     for (const callback of events.window.get('hashchange') || []) await callback();
   }
@@ -93,8 +130,14 @@ async function firstAccount(initialHash = '#portfolio') {
     html: () => node('#main').innerHTML,
     header: () => node('#header').innerHTML,
     modal: () => node('#modal').innerHTML,
+    modalOpen: () => node('#modal').open,
     toast: () => node('#toast').textContent,
     setField(selector, value) { node(selector).value=value; },
+    scrollTo(top) { sandbox.scrollY=top; },
+    async back() { sandbox.history.back(); },
+    async forward() { sandbox.history.forward(); },
+    delayBack() { delayTraversal=true; },
+    flushBack() { delayTraversal=false;for(const delta of pendingTraversals.splice(0))traverseHistory(delta); },
     setFocusedInput(focused) { sandbox.document.activeElement=focused?{matches:()=>true}:null; },
     setModalOpen(open) { node('#modal').open=open; },
     useNativeSharing(download) { sandbox.WatchifyNative={available:()=>true,download}; },
@@ -104,6 +147,24 @@ async function firstAccount(initialHash = '#portfolio') {
     async change(id, value) {
       const target = { id, value, closest: () => true };
       for (const callback of events.document.get('change') || []) await callback({ target });
+    },
+    async input(id,value) {
+      const target={id,value,closest:()=>true};
+      for(const callback of events.document.get('input')||[])await callback({target});
+    },
+    async cancelDialog() {
+      const event={defaultPrevented:false,preventDefault(){this.defaultPrevented=true;}};
+      for(const callback of events.modal.get('cancel')||[])await callback(event);
+      return event;
+    },
+    async interact() { for(const callback of events.document.get('wheel')||[])await callback({}); },
+    deferCollectorFeed() {
+      let resolve;const promise=new Promise(yes=>{resolve=yes;});collectorResponse=()=>promise;
+      return {resolve(value={items:[],next:null}){resolve(value);}};
+    },
+    deferCommit() {
+      let resolve;commitBarrier=new Promise(yes=>{resolve=yes;});
+      return {resolve(){commitBarrier=null;resolve();}};
     },
     async submit(id, values) {
       for (const callback of events.document.get('submit') || []) await callback({ target: { id, values }, preventDefault() {} });
@@ -218,6 +279,15 @@ test('Commerce sheets animate once when opened and remain immediately usable', a
   assert.equal(h.calls.sheets, 2);
 });
 
+test('Escape dismisses a dialog immediately through its animated close lifecycle', async () => {
+  const h=await firstAccount();await h.clickAction('data-info');
+  assert.equal(h.modalOpen(),true);
+  const event=await h.cancelDialog();
+  assert.equal(event.defaultPrevented,true);
+  assert.equal(h.modalOpen(),false,'the visual exit must not delay closing the real modal');
+  assert.equal(h.calls.sheetExits,1);
+});
+
 test('four Commerce tabs retain the secondary collection and offer destinations', async () => {
   const h = await firstAccount();
   const mobile = h.header().match(/<nav class="pf-mobile-nav"[^>]*>(.*?)<\/nav>/s)?.[1];
@@ -229,6 +299,186 @@ test('four Commerce tabs retain the secondary collection and offer destinations'
     assert.ok(h.html().includes(`href="${destination}"`), destination + ' remains reachable from Account');
   }
   assert.match(h.header(), /href="#settings" aria-current="page"/);
+});
+
+test('every inner Commerce screen has one accessible top Back control', async () => {
+  const h=await firstAccount();
+  const entry=h.addWatch({catalogueId:'santos'});
+  assert.doesNotMatch(h.header(),/data-pf-action="nav-back"/);
+  for(const route of ['#buy','#add','#settings','#market','#analytics','#alerts','#watch/submariner',
+    '#collection/'+entry.id,'#edit/'+entry.id,'#buy/mine','#analytics/indices','#missing']){
+    await h.navigate(route);
+    assert.equal((h.header().match(/data-pf-action="nav-back"/g)||[]).length,1,route);
+    assert.match(h.header(),/<button type="button" class="commerce-back"[^>]*aria-label="Back to [^"]+"/);
+    assert.doesNotMatch(h.html(),/class="pf-back-link"/,'the watch detail must not repeat the top Back row');
+  }
+  await h.navigate('#portfolio');
+  assert.doesNotMatch(h.header(),/data-pf-action="nav-back"/);
+});
+
+test('top Back restores the actual previous page and scroll, including browser forward and a new history branch', async () => {
+  const h=await firstAccount();
+  h.scrollTo(240);
+  await h.navigate('#market');
+  await h.clickAction('market-tab',undefined,'falling');
+  const market=h.html();h.scrollTo(512);
+  await h.navigate('#watch/submariner');
+  assert.equal(h.calls.outgoing.at(-1),market,'the outgoing page is captured before replacement');
+  assert.match(h.header(),/aria-label="Back to Market"/);
+  await h.clickAction('nav-back');
+  assert.equal(h.sandbox.location.hash,'#market');
+  assert.equal(h.html(),market,'returning keeps the selected market view');
+  assert.equal(h.calls.scrolls.at(-1),512);
+  assert.equal(h.calls.directions.at(-1),'back');
+  assert.equal(h.calls.focused.at(-1),'#main');
+  await h.clickAction('nav-back');
+  assert.equal(h.sandbox.location.hash,'#portfolio');
+  assert.equal(h.calls.scrolls.at(-1),240);
+  await h.forward();
+  assert.equal(h.sandbox.location.hash,'#market');
+  assert.equal(h.calls.scrolls.at(-1),512);
+  assert.equal(h.calls.directions.at(-1),'forward');
+  await h.navigate('#settings');
+  await h.clickAction('nav-back');
+  assert.equal(h.sandbox.location.hash,'#market');
+  await h.forward();
+  assert.equal(h.sandbox.location.hash,'#settings','a new branch cannot forward into the discarded watch detail');
+});
+
+test('a direct-link Back stays inside Watchify even when browser history includes another site', async () => {
+  for(const [initial,fallback] of [['#buy','#portfolio'],['#settings','#portfolio'],['#add','#portfolio'],
+    ['#watch/submariner','#market'],['#buy/sent','#buy'],['#analytics/trading/submariner','#analytics'],['#bad%XX','#portfolio']]){
+    const h=await firstAccount(initial);
+    assert.equal(h.sandbox.history.length,2,'the test starts with an unrelated browser entry');
+    await h.clickAction('nav-back');
+    assert.equal(h.sandbox.location.hash,fallback,initial);
+    assert.equal(h.calls.historyBack,0,'the safe fallback must not call browser Back');
+    assert.equal(h.calls.directions.at(-1),'back');
+    assert.equal(h.calls.fatal,0);
+  }
+});
+
+test('a rapid second Back cannot queue another browser traversal past the first app page', async () => {
+  const h=await firstAccount();await h.navigate('#market');h.delayBack();
+  await h.clickAction('nav-back');await h.clickAction('nav-back');
+  assert.equal(h.calls.historyBack,1,'only one traversal can be pending before the browser commits it');
+  assert.equal(h.sandbox.location.hash,'#market');
+  h.flushBack();
+  assert.equal(h.sandbox.location.hash,'#portfolio');
+  assert.doesNotMatch(h.header(),/data-pf-action="nav-back"/);
+});
+
+test('saving Add and Edit removes completed forms from the top Back path', async () => {
+  const h=await firstAccount();await h.navigate('#add/santos');
+  const details={year:'2023',set:'full',condition:'Excellent',serial:'SAVED-SERIAL',serviceHistory:'',purchasePriceGBP:'',purchaseDate:''};
+  await h.submit('pf-add-form',details);
+  assert.equal(h.state.portfolio.collection.length,1);
+  const entry=h.state.portfolio.collection[0],detail='#collection/'+entry.id;
+  assert.equal(h.sandbox.location.hash,detail);
+  await h.clickAction('nav-back');
+  assert.equal(h.sandbox.location.hash,'#portfolio','Back after Add must not reopen its completed creation form');
+  await h.forward();
+  assert.equal(h.sandbox.location.hash,detail,'browser Forward also returns to the saved watch rather than Add');
+  await h.navigate('#edit/'+entry.id);
+  await h.submit('pf-add-form',{...details,serial:'UPDATED-SERIAL'});
+  assert.equal(h.sandbox.location.hash,detail);
+  assert.match(h.html(),/UPDATED-SERIAL/);
+  await h.clickAction('nav-back');
+  assert.equal(h.sandbox.location.hash,'#portfolio','Back after editing returns to the page before the watch detail');
+  assert.equal(h.state.portfolio.collection.length,1);
+});
+
+test('a delayed native Save preserves the page and draft opened while it was pending', async () => {
+  for(const form of ['add','edit'])for(const destination of ['collection','new-draft']){
+    const h=await firstAccount('#portfolio',{nativePersistence:true});
+    const original=form==='edit'?h.addWatch({catalogueId:'santos',serial:'ORIGINAL-SERIAL'}):null;
+    await h.navigate(form==='edit'?'#edit/'+original.id:'#add/santos');
+    const barrier=h.deferCommit();let finished=false;
+    const save=h.submit('pf-add-form',{year:'2023',set:'full',condition:'Excellent',serial:'SAVED-SERIAL',serviceHistory:'',purchasePriceGBP:'',purchaseDate:''}).then(()=>{finished=true;});
+    await h.settle();assert.equal(finished,false,'the native acknowledgement is still pending');
+    await h.clickAction('nav-back');
+    assert.equal(h.sandbox.location.hash,'#portfolio');
+    if(destination==='new-draft'){
+      await h.navigate('#add/submariner');await h.input('pf-watch-serial','NEW-DRAFT');
+    }
+    const hash=h.sandbox.location.hash,html=h.html();
+    barrier.resolve();await save;
+    assert.equal(h.sandbox.location.hash,hash,form+' Save must not replace the newly opened history entry');
+    assert.equal(h.html(),html,'completion must preserve the current page');
+    assert.equal(h.state.portfolio.collection.length,1);
+    assert.equal(h.state.portfolio.collection[0].serial,'SAVED-SERIAL');
+    if(destination==='new-draft'){
+      await h.navigate('#alerts');await h.clickAction('nav-back');
+      assert.match(h.html(),/value="NEW-DRAFT"/,'the unrelated draft remains editable and restorable');
+    }else assert.doesNotMatch(h.header(),/data-pf-action="nav-back"/,'Collection remains the first in-app entry');
+  }
+});
+
+test('Cancel discards edit changes and returns without keeping a cancelled form in the Back path', async () => {
+  const h=await firstAccount(),entry=h.addWatch({catalogueId:'santos',serial:'ORIGINAL-SERIAL'});
+  await h.navigate('#collection/'+entry.id);await h.navigate('#edit/'+entry.id);
+  await h.input('pf-watch-serial','CANCELLED-SERIAL');await h.clickAction('cancel-watch',entry.id);
+  assert.equal(h.sandbox.location.hash,'#collection/'+entry.id);
+  assert.match(h.html(),/ORIGINAL-SERIAL/);assert.doesNotMatch(h.html(),/CANCELLED-SERIAL/);
+  assert.equal(h.state.portfolio.collection[0].serial,'ORIGINAL-SERIAL');
+  await h.clickAction('nav-back');assert.equal(h.sandbox.location.hash,'#portfolio');
+});
+
+test('returning to Buy restores scroll after the real feed lifecycle finishes', async () => {
+  const h=await firstAccount();await h.navigate('#buy');await h.settle();h.scrollTo(720);
+  await h.navigate('#market');const feed=h.deferCollectorFeed();await h.clickAction('nav-back');
+  assert.equal(h.sandbox.location.hash,'#buy');
+  // A short loading placeholder can clamp the initial restore before its cards are laid out.
+  h.scrollTo(0);const before=h.calls.scrolls.length;
+  h.calls.syncHooks.onRefresh();
+  feed.resolve();await h.settle();
+  assert.equal(h.calls.scrolls.length,before+1);
+  assert.equal(h.calls.scrolls.at(-1),720);
+});
+
+test('a late Buy response never overrides a new interaction or a different route', async () => {
+  for(const interrupt of ['interaction','navigation']){
+    const h=await firstAccount();await h.navigate('#buy');await h.settle();h.scrollTo(680);
+    await h.navigate('#market');const feed=h.deferCollectorFeed();await h.clickAction('nav-back');
+    if(interrupt==='interaction'){h.scrollTo(120);await h.interact();}
+    else await h.navigate('#settings');
+    const before=h.calls.scrolls.length;feed.resolve();await h.settle();
+    assert.equal(h.calls.scrolls.length,before,interrupt);
+    assert.equal(h.sandbox.location.hash,interrupt==='interaction'?'#buy':'#settings');
+  }
+});
+
+test('Back restores unsaved watch and profile drafts without putting private data in browser history', async () => {
+  const h=await firstAccount();
+  await h.navigate('#add/santos');
+  await h.input('pf-watch-serial','UNSAVED-PRIVATE-SERIAL');
+  await h.change('pf-watch-year','2021');
+  await h.navigate('#buy');
+  await h.clickAction('nav-back');
+  assert.equal(h.sandbox.location.hash,'#add/santos');
+  assert.match(h.html(),/value="UNSAVED-PRIVATE-SERIAL"/);
+  assert.match(h.html(),/<option value="2021" selected>/);
+  assert.equal(h.state.portfolio.collection.length,0,'a restored draft is not a saved collection record');
+  assert.equal(h.calls.syncHooks.canRefresh(),false,'the existing add-draft refresh guard still applies');
+  assert.doesNotMatch(JSON.stringify(h.sandbox.history.state),/UNSAVED|serial|nickname|draft/);
+  await h.navigate('#settings');
+  h.setField('#pf-profile-form [name="nickname"]','Private unsaved name');
+  h.setField('#pf-profile-form [name="currency"]','EUR');
+  await h.navigate('#alerts');
+  await h.clickAction('nav-back');
+  assert.equal(h.sandbox.location.hash,'#settings');
+  assert.equal(h.calls.syncHooks.canRefresh(),false,'returning must not drop the unsaved profile guard');
+  assert.notEqual(h.state.member.profile.nickname,'Private unsaved name');
+  assert.doesNotMatch(JSON.stringify(h.sandbox.history.state),/Private|nickname|currency|draft/);
+});
+
+test('an account change prevents top Back from reviving another private view', async () => {
+  const h=await firstAccount();await h.navigate('#market');
+  const before=h.html();h.expireAccount();
+  await h.clickAction('nav-back');
+  assert.equal(h.sandbox.location.hash,'#market');
+  assert.equal(h.calls.historyBack,0);
+  assert.equal(h.html(),before);
 });
 
 test('an account change blocks a rendered portfolio action before it can mutate private state', async () => {

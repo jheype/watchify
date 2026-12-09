@@ -1,6 +1,6 @@
 # Watchify for iPhone
 
-Watchify is a collector portfolio with a SwiftUI shell and a shared WebKit interface. Debug opens a device-local collection on first launch. Photo reviews and shared offers use the local test service when requested. Release opens the hosted Watchify account and its private Supabase workspace.
+Watchify is a collector portfolio with a SwiftUI shell and a shared WebKit interface. Debug opens a device-local collection and an offline demonstration marketplace. Photo reviews and live shared offers use the local test service when requested. Release opens the hosted Watchify account and its private Supabase workspace.
 
 ## Run locally on a Mac
 
@@ -10,28 +10,34 @@ Watchify is a collector portfolio with a SwiftUI shell and a shared WebKit inter
 4. First launch seeds three watches. Add a reference, change its condition or attach a photo under **Edit watch**, then close and reopen the app. Collection, photos, costs, follows, alerts, currency and display name are saved in a protected file on that device.
 5. Open **Analytics** from the collection shortcuts or **Account** to compare the collection with the index, drill into a brand or share a valuation PDF. **Export CSV** is below the watches on Home. **Account → Restore sample collection** restores the test holdings after confirmation. The in-app weekly digest and its email preview use the bundled market snapshot.
 
-The eight catalogue references, historical prices, regional comparisons, liquidity and alert examples are illustrative and dated. The portfolio, charts and exports work offline. Open **Buy**, publish a piece or tap **Analyse condition** to use the local test service. Uninstalling the local app removes its saved test data.
+The eight catalogue references, historical prices, regional comparisons, liquidity and alert examples are illustrative and dated. The portfolio, charts, exports and **Buy → Demo** work offline. Choose **Live** to use the test marketplace, or **Analyse condition** to request a photo review through the local test service. Uninstalling the local app removes its saved test data.
 
 To exercise hosted accounts in a Debug build, add `-watchify-cloud` under **Edit Scheme → Run → Arguments** and relaunch from Xcode. Release always uses the hosted service. Local data stays separate from the account workspace.
 
 ## Commerce interface
 
-The four iPhone tabs are **Collection**, **Buy**, **Add** and **Account**. Market, Analytics and Alerts remain available through the collection shortcuts, account destinations and alert button. The same white, ink and navy design covers watch details, photo assessment, publication and offer sheets, forms, market data, analytics, alerts, account recovery and the native loading, offline and retry states.
+The four iPhone tabs are **Collection**, **Buy**, **Add** and **Account**. Each inner screen has a **Back** button in the fixed top bar. It returns to the previous in-app page and restores the list's scroll position, with a safe destination when a screen is opened directly. Market, Analytics and Alerts remain available through the collection shortcuts, account destinations and alert button. The same white, ink and navy design covers watch details, photo assessment, publication and offer sheets, forms, market data, analytics, alerts, account recovery and the native loading, offline and retry states.
 
-Route changes and newly opened sheets use brief 200ms entrances. Buttons, switches and notifications have restrained feedback; search, currency and period changes do not replay the page entrance. iOS **Settings → Accessibility → Motion → Reduce Motion** disables this movement. The privacy screen covers the collection immediately when the app leaves the foreground.
+Route changes retain the outgoing visual while the new page settles over roughly 300ms, with direction-aware movement for going forward and back. Mobile dialogs open as bottom sheets and have a short visual exit; the real dialog closes and returns focus immediately. Buttons, switches and notifications have restrained feedback; search, currency and period changes do not replay the page entrance. iOS **Settings → Accessibility → Motion → Reduce Motion** disables this movement. Interrupted navigation, keyboard use and backgrounding clear transition visuals. The privacy screen covers the collection immediately when the app leaves the foreground.
 
 `src/commerce-ui.css` and `src/commerce-motion.css` are loaded after the existing shared styles. The Debug bundle derives its resources from `index.html`, and the Xcode input/output lists include both stylesheets. The iOS workflow compares the bundled files with source and exercises the actual WebKit screens, offline edits and native exports. A hosted Release account picks up the shared interface when the web source is deployed; rebuilding the native shell alone does not deploy the hosted site.
 
-## Test photo reviews and offers
+## Explore the offline marketplace
 
-The collection and its photographs work on the phone immediately. For offers and photo analysis, use Node 22.12 or later on the Mac and run `npm ci` from the repository.
+**Buy** starts in **Demo** in the local iPhone build. Browse the bundled watch listings, search or filter by brand and price, inspect a piece and choose **Simulate offer**. **Sent offers** shows the simulated result. This flow needs no Mac, network connection, contact email or dealer account.
+
+Every demonstration listing and proposal is labelled. Demo proposals are kept only for the current app session; **Reset demo** clears them, and reopening the app starts a fresh demonstration. Demo listings never enter the personal collection or the live marketplace, and simulated proposals never reach sellers or Talia. Choose **Live** explicitly to test the real local offer workflow described below.
+
+## Test photo reviews and live offers
+
+The collection, its photographs and demonstration listings work on the phone immediately. For **Live** offers and photo analysis, use Node 22.12 or later on the Mac and run `npm ci` from the repository.
 
 - **Physical iPhone** — run `npm run iphone` and keep the terminal open. Join the same Wi-Fi on both devices. On the phone, tap the account icon, **Settings → Connect Mac**, and paste the temporary code from the terminal. Allow the local network prompt. If the Mac has several network interfaces, choose its Wi-Fi address with `npm run iphone -- --lan-address 192.168.1.20`, substituting its actual private IPv4 address. Restarting the service generates a new code.
 - **Simulator** — run `npm start`. The app reaches the loopback service directly.
 - **Second collector** — open `http://127.0.0.1:3000` in a separate browser profile on the Mac. Local offers are kept under `watchify/offers-db` in your user configuration directory.
 
 1. In **Add a watch**, choose a reference and attach a photograph. **Analyse condition** sends the selected photo to the vision provider. Configure `OPENAI_API_KEY` and an available `OPENAI_VISION_MODEL` in the server's local `.env`, or use the server's existing authorised ChatGPT connection. Review the observations, choose the grade, declare any known polishing and save. Replacing or removing a photograph clears its assessment.
-2. Open the saved piece and choose **List for offers**. Add a personal photograph if the piece only has a catalogue image. Choose Watchify collectors, Talia dealers or both, enter a GBP asking price and supply the contact email for an agreed handover. Saving a watch in the collection alone keeps it private.
+2. Select **Buy → Live**, then open the saved piece and choose **List for offers**. Add a personal photograph if the piece only has a catalogue image. Choose Watchify collectors, Talia dealers or both, enter a GBP asking price and supply the contact email for an agreed handover. Saving a watch in the collection alone keeps it private.
 3. In the second collector account, open **Buy**, find the watch and submit a GBP offer. The owner can accept or decline under **Buy → My listings**. An acceptance reserves the piece, closes competing offers and reveals the two parties' contact emails to each other. Payment and delivery are arranged directly.
 4. To test a real dealer session in your **local Talia CRM**, run its backend and sign in with full Exchange access. Configure the same random `WATCHIFY_DEALER_TOKEN` (at least 32 characters) on both servers and set the CRM backend's `WATCHIFY_DEALER_URL=http://127.0.0.1:3000/api/dealer-market`. Restart both. Run the CRM web frontend on a different port. Under **Exchange → Feed → Watchify collector watches**, bid on a piece shared with dealers and check the result in **Sent offers**.
 

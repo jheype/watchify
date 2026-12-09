@@ -189,7 +189,7 @@ final class WatchifyLocalTests: XCTestCase {
         }
         func attachScreen(_ name: String) async throws {
             try await waitUntil(name + " transition") {
-                try await js("!document.getAnimations().some(animation => animation.playState === 'running' && Number.isFinite(animation.effect?.getComputedTiming().endTime))")
+                try await js("!document.querySelector('.commerce-motion-layer[data-commerce-snapshot]') && !document.getAnimations().some(animation => animation.playState === 'running' && Number.isFinite(animation.effect?.getComputedTiming().endTime))")
             }
             let config = WKSnapshotConfiguration()
             config.afterScreenUpdates = true
@@ -214,6 +214,36 @@ final class WatchifyLocalTests: XCTestCase {
         try await attachScreen("Watchify collection")
         let homeURL = try XCTUnwrap(web.url)
         XCTAssertTrue(homeURL.isFileURL)
+        // Open an actual collection card from a scrolled list. Back must use the
+        // previous in-app entry, not guess a parent route or discard its position.
+        _ = try await js("""
+            (() => {
+                const card = document.querySelector('.pf-piece');
+                card.scrollIntoView({block: 'center', behavior: 'instant'});
+                window.watchifyCollectionScroll = scrollY;
+                window.watchifySelectedCard = card.getAttribute('href');
+                card.click();
+                return true;
+            })()
+            """)
+        try await waitUntil("collection card detail") {
+            try await js("location.hash === window.watchifySelectedCard && !!document.querySelector('.pf-detail-name')")
+        }
+        let topBack = try await js("""
+            (() => {
+                const back = document.querySelector('#header [data-pf-action="nav-back"]');
+                const rect = back?.getBoundingClientRect();
+                return rect && rect.width >= 44 && rect.height >= 44 && rect.top >= 0 &&
+                    rect.bottom < 100 && back.getAttribute('aria-label').includes('Back');
+            })()
+            """)
+        XCTAssertTrue(topBack, "An inner screen must expose a visible 44pt Back control in the top bar")
+        try await attachScreen("Watchify Back navigation")
+        _ = try await js("document.querySelector('#header [data-pf-action=\"nav-back\"]').click(); true")
+        try await waitUntil("Back restores the previous collection position") {
+            try await js("location.hash === '#portfolio' && document.querySelectorAll('.pf-piece').length === 3 && Math.abs(scrollY - window.watchifyCollectionScroll) < 3")
+        }
+        _ = try await js("scrollTo({top: 0, behavior: 'instant'}); true")
         _ = try await js("location.hash='add/black-bay'; true")
         try await waitUntil("add form") { try await js("!!document.querySelector('#pf-add-submit')") }
         try await assertMobileLayout("Add watch")
@@ -253,22 +283,74 @@ final class WatchifyLocalTests: XCTestCase {
         try await waitUntil("reopened four-watch collection") {
             try await js("!window.previousLocalPage && document.querySelectorAll('.pf-piece').length === 4")
         }
-        print("Watchify UI: four saved watches reopened; opening Buy")
+        print("Watchify UI: four saved watches reopened; testing Buy with its transports disabled")
+        let offlineGuard = try await js("""
+            (() => {
+                const handler = window.webkit.messageHandlers.watchifyCollectorService;
+                const originalSend = handler.postMessage;
+                const originalFetch = window.fetch;
+                window.watchifyDemoRequests = 0;
+                const unavailable = () => {
+                    window.watchifyDemoRequests++;
+                    return Promise.reject(new Error('No Mac or network is available in this demo test.'));
+                };
+                handler.postMessage = unavailable;
+                window.fetch = unavailable;
+                window.restoreWatchifyTransports = () => {
+                    handler.postMessage = originalSend;
+                    window.fetch = originalFetch;
+                };
+                return window.webkit.messageHandlers.watchifyCollectorService.postMessage === unavailable;
+            })()
+            """)
+        XCTAssertTrue(offlineGuard, "The demo test must disable the real collector transport")
         try await followLink(".pf-mobile-nav a[href='#buy']", to: "#buy", showing: ".co-marketplace")
-        try await waitUntil("Buy and the collector service bridge") {
-            try await js("!!document.getElementById('co-filter') && !!window.webkit.messageHandlers.watchifyCollectorService")
-        }
-        print("Watchify UI: Buy visible; waiting for the collector feed response")
-        try await waitUntil("collector feed response") {
-            try await js("!!document.querySelector('#co-feed .co-feed-toolbar') && !document.querySelector('#co-feed [aria-busy=true]') && !document.querySelector('#co-feed [data-offer-action=refresh]').disabled")
-        }
-        print("Watchify UI: collector feed response received")
-        if ProcessInfo.processInfo.environment["WATCHIFY_REQUIRE_TEST_SERVER"] == "1" {
-            let feedLoaded = try await js("!document.querySelector('#co-feed [role=alert]')")
-            XCTAssertTrue(feedLoaded, "The required test service must finish loading Buy without an error")
+        try await waitUntil("offline demo listings and bundled photographs") {
+            try await js("""
+                document.querySelector('.co-marketplace')?.dataset.marketMode === 'demo' &&
+                document.querySelectorAll('#co-feed .co-listing[data-demo="true"]').length >= 6 &&
+                [...document.querySelectorAll('#co-feed .co-open-photo img')].every(img => img.complete && img.naturalWidth > 0)
+                """)
         }
         try await assertMobileLayout("Buy")
         try await attachScreen("Watchify Buy")
+        _ = try await js("document.querySelector('[data-offer-action=\"filter-brand\"][data-brand=\"Rolex\"]').click(); true")
+        try await waitUntil("offline brand filtering") {
+            try await js("document.querySelectorAll('#co-feed .co-listing').length > 0 && [...document.querySelectorAll('#co-feed .co-ident-text .pf-micro')].every(item => item.textContent.trim() === 'Rolex')")
+        }
+        _ = try await js("document.querySelector('#co-feed .co-open-photo').click(); true")
+        try await waitUntil("demo listing details") {
+            try await js("!!document.querySelector('#modal[open] .co-inspection') && document.querySelector('#modal .co-inspect-photo').complete")
+        }
+        try await attachScreen("Watchify Demo listing")
+        _ = try await js("document.querySelector('#modal [data-offer-action=\"bid\"]').click(); true")
+        try await waitUntil("demo offer form") {
+            try await js("!!document.querySelector('#co-action-form[data-market-mode=\"demo\"]')")
+        }
+        let noContactRequired = try await js("!document.querySelector('#co-action-form [name=contact]')")
+        XCTAssertTrue(noContactRequired, "A simulated offer must not request a real contact email")
+        _ = try await js("document.querySelector('#co-action-form [name=amount]').value='9900'; document.querySelector('#co-action-form').requestSubmit(); true")
+        try await waitUntil("simulated offer completed") { try await js("!document.getElementById('modal').open") }
+        try await followLink(".co-tabs a[href='#buy/sent']", to: "#buy/sent", showing: ".co-marketplace")
+        try await waitUntil("simulated offer visible in Sent offers") {
+            try await js("!!document.querySelector('#co-feed .co-listing[data-demo=\"true\"] .co-demo-result')")
+        }
+        try await attachScreen("Watchify Demo offer")
+        let stayedOffline = try await js("window.watchifyDemoRequests === 0")
+        XCTAssertTrue(stayedOffline, "Browsing, filtering, inspecting and simulating offers must work without the Mac or network")
+        _ = try await js("window.restoreWatchifyTransports(); true")
+        if ProcessInfo.processInfo.environment["WATCHIFY_REQUIRE_TEST_SERVER"] == "1" {
+            _ = try await js("document.querySelector('#co-market-mode [data-mode=\"live\"]').click(); true")
+            try await waitUntil("live marketplace selected") {
+                try await js("document.querySelector('.co-marketplace')?.dataset.marketMode === 'live'")
+            }
+            try await followLink(".co-tabs a[href='#buy/browse']", to: "#buy/browse", showing: ".co-marketplace")
+            try await waitUntil("live collector feed response") {
+                try await js("!!document.querySelector('#co-feed .co-feed-toolbar') && !document.querySelector('#co-feed [aria-busy=true]') && !document.querySelector('#co-feed [data-offer-action=refresh]').disabled")
+            }
+            let feedLoaded = try await js("!document.querySelector('#co-feed [role=alert]') && !document.querySelector('#co-feed [data-demo=\"true\"]')")
+            XCTAssertTrue(feedLoaded, "Live remains a separate, working marketplace and must not contain demo listings")
+        }
         try await followLink(".pf-mobile-nav a[href='#settings']", to: "#settings", showing: "#pf-profile-form")
         try await assertMobileLayout("Account")
         try await attachScreen("Watchify Account")

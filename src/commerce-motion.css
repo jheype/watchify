@@ -5,7 +5,7 @@
   .pf-app .pf-icon-button,
   .pf-app .pf-mobile-nav a,
   .pf-app .pf-tabs button,
-  .pf-app .pf-view-toggle button,
+  .pf-app .pf-view-switch button,
   .preview-gate .btn {
     transition: background-color 160ms ease, border-color 160ms ease,
       color 160ms ease, opacity 140ms ease, transform 140ms ease;

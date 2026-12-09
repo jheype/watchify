@@ -158,10 +158,18 @@ final class WatchifyLocalTests: XCTestCase {
             })()
             """)
         XCTAssertTrue(mobileNavigation, "The four primary Commerce tabs must be visible and reachable")
+        func waitForVisualStability(_ name: String) async throws {
+            try await waitUntil(name + " transition") {
+                try await js("!document.querySelector('.commerce-motion-layer[data-commerce-snapshot]') && !document.getAnimations().some(animation => animation.playState === 'running' && Number.isFinite(animation.effect?.getComputedTiming().endTime))")
+            }
+        }
         func assertMobileLayout(_ name: String) async throws {
+            // Content mounts before the transition and scroll restoration settle.
+            // Measure the same final visual state used for the screenshots.
+            try await waitForVisualStability(name)
             let visible = try await js("""
                 (() => {
-                    const heading = document.querySelector('main h1');
+                    const heading = document.querySelector('#main > .pf-page h1');
                     const rect = heading?.getBoundingClientRect();
                     return rect && rect.width > 0 && rect.height > 0 && rect.top >= 0 &&
                         rect.bottom < innerHeight && getComputedStyle(heading).visibility === 'visible';
@@ -189,9 +197,7 @@ final class WatchifyLocalTests: XCTestCase {
             }
         }
         func attachScreen(_ name: String) async throws {
-            try await waitUntil(name + " transition") {
-                try await js("!document.querySelector('.commerce-motion-layer[data-commerce-snapshot]') && !document.getAnimations().some(animation => animation.playState === 'running' && Number.isFinite(animation.effect?.getComputedTiming().endTime))")
-            }
+            try await waitForVisualStability(name)
             let config = WKSnapshotConfiguration()
             config.afterScreenUpdates = true
             let image: UIImage = try await withCheckedThrowingContinuation { continuation in

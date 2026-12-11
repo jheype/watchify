@@ -7,7 +7,7 @@
   const audiences={collectors:'Watchify collectors',dealers:'Talia dealers',both:'Collectors and Talia dealers'};
   const labels={open:'Open for offers',pending:'Awaiting reply',declined:'Declined',withdrawn:'Withdrawn',closed:'Closed',reserved:'Offer agreed',accepted:'Accepted'};
   const finish={polished:'Polished',unpolished:'Declared unpolished',unknown:'Polishing history unknown'};
-  function create({esc,model,local,preview,assertActive,modal,closeModal,toast,rerender}) {
+  function create({esc,model,local,preview,assertActive,modal,closeModal,toast,rerender,traitIcon=()=>''}) {
     const $=s=>document.querySelector(s);
     const button=(label,action,attrs='',primary=false)=>`<button type="button" class="pf-btn ${primary?'pf-btn-primary':'pf-btn-outline'} pf-btn-small" data-offer-action="${action}"${['bid','demo-reply'].includes(action)?' data-commerce-action="offer"':''} ${attrs}>${esc(label)}</button>`;
     const demo=local&&root.WatchifyDemoMarketplace?root.WatchifyDemoMarketplace.create({catalogue:model.catalogue()}):null;
@@ -75,7 +75,7 @@
       `<button type="button" data-offer-action="filter-brand" data-brand="${esc(value)}" aria-pressed="${query.toLocaleLowerCase('en-GB')===value.toLocaleLowerCase('en-GB')}">${esc(label)}</button>`).join('');
     function traits(w,showPolishing=false){
       const setLabel=({full:'Full set',papers:'Papers only',watch:'Watch only'})[w.set];
-      return `<div class="co-traits" aria-label="Declared watch details"><span class="co-trait" data-trait="condition">${esc(w.condition)}</span>${setLabel?`<span class="co-trait" data-trait="set">${esc(setLabel)}</span>`:''}${showPolishing?`<span class="co-trait" data-trait="polishing">${esc(finish[w.polishing]||finish.unknown)}</span>`:''}</div>`;
+      return `<div class="co-traits" aria-label="Declared watch details"><span class="co-trait" data-trait="condition">${traitIcon('condition',w.condition)}${esc(w.condition)}</span>${setLabel?`<span class="co-trait" data-trait="set">${traitIcon('set',w.set)}${esc(setLabel)}</span>`:''}${showPolishing?`<span class="co-trait" data-trait="polishing">${traitIcon('polishing',w.polishing)}${esc(finish[w.polishing]||finish.unknown)}</span>`:''}</div>`;
     }
     function gallery(lot){
       const w=lot.watch;

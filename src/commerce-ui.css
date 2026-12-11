@@ -814,8 +814,10 @@ body.pf-app #main { padding-top: 28px; padding-bottom: 30px; }
 .pf-app .box-year, .pf-app .pf-card-year { color: #655032; background: #fff6e7f5; border-color: #eeddc5; border-radius: 7px; font-size: 11px; }
 .pf-app .pf-piece-name > .commerce-piece-facts { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 6px; }
 .pf-app .commerce-piece-facts > span, .pf-app .co-trait, #modal .co-trait { display: inline-flex; align-items: center; gap: 4px; padding: 4px 6px; border-radius: 6px; font: 500 11px/1.35 var(--pf-sans); color: #59446e; background: var(--commerce-accent-soft); overflow-wrap: anywhere; }
-.pf-app .commerce-piece-facts [data-condition="Unworn"], .pf-app .commerce-piece-facts [data-condition="Excellent"], .pf-app .co-trait[data-trait="condition"], #modal .co-trait[data-trait="condition"] { color: #28644e; background: var(--commerce-mint); }
-.pf-app .commerce-piece-facts [data-set="full"], .pf-app .co-trait[data-trait="set"], #modal .co-trait[data-trait="set"] { color: #765323; background: var(--commerce-amber-soft); }
+.pf-app .commerce-attribute { display: inline-flex; align-items: center; gap: 4px; }
+.pf-app .commerce-trait-icon, #modal .commerce-trait-icon { display: block; width: 14px; height: 14px; flex: 0 0 14px; margin: 0; padding: 0; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; pointer-events: none; }
+.pf-app .commerce-piece-facts [data-condition="Unworn"], .pf-app .commerce-piece-facts [data-condition="Excellent"], .pf-app .co-trait[data-trait="condition"], .pf-app .commerce-attribute[data-trait="condition"], #modal .co-trait[data-trait="condition"] { color: #28644e; background: var(--commerce-mint); }
+.pf-app .commerce-piece-facts [data-set="full"], .pf-app .co-trait[data-trait="set"], .pf-app .commerce-attribute[data-trait="set"], #modal .co-trait[data-trait="set"] { color: #765323; background: var(--commerce-amber-soft); }
 .pf-app .co-market-heading p.co-market-eyebrow { margin: 0 0 5px; color: var(--commerce-accent); font: 600 10px/1.3 var(--pf-sans); letter-spacing: .1em; text-transform: uppercase; }
 .pf-app .co-market-heading > div > p:last-child { margin-top: 6px; font-size: 13px; }
 .pf-app .co-search-discovery { margin-top: 12px; padding: 12px 12px 6px; border: 1px solid #e9dff0; border-radius: 18px; background: #f7f2fb; }

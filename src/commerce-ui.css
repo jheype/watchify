@@ -860,6 +860,7 @@ body.pf-app #main { padding-top: 28px; padding-bottom: 30px; }
 #modal .co-gallery-count { color: var(--commerce-accent); font-variant-numeric: tabular-nums; }
 #modal .co-gallery-pagination { display: flex; align-items: center; justify-content: center; gap: 2px; min-height: 44px; }
 #modal .co-gallery-pagination button { display: grid; place-items: center; min-width: 44px; min-height: 44px; padding: 0; background: transparent; color: var(--commerce-accent); border: 0; border-radius: 12px; }
+#modal .co-gallery-pagination button > span { display: none; }
 #modal .co-gallery-pagination button::before { content: ""; display: block; width: 7px; height: 7px; border-radius: 999px; background: #c9bbd4; transition: width 180ms ease, background-color 180ms ease; }
 #modal .co-gallery-pagination button[aria-current="true"]::before { width: 22px; background: var(--commerce-button); }
 #modal .co-gallery-pagination button:focus-visible { outline: 2px solid #775894; outline-offset: -3px; }
@@ -950,6 +951,13 @@ body.pf-app #main { padding-top: 28px; padding-bottom: 30px; }
   .pf-app .co-listing > .pf-btn { font-size: 13px; min-height: 44px; }
   .pf-app .co-tabs { gap: 22px; }
   .pf-app .co-tabs a { font-size: 14px; }
+  .pf-app .co-marketplace[data-feed=browse] .co-market-heading > div:first-child { display: grid; grid-template-columns: max-content minmax(0, 1fr); align-items: baseline; column-gap: 10px; }
+  .pf-app .co-marketplace[data-feed=browse] .co-market-heading .co-market-eyebrow { grid-column: 1/-1; grid-row: 1; }
+  .pf-app .co-marketplace[data-feed=browse] .co-market-heading h1 { grid-column: 1; grid-row: 2; }
+  .pf-app .co-marketplace[data-feed=browse] .co-market-heading > div:first-child > p:last-child { grid-column: 2; grid-row: 2; min-width: 0; margin: 0; }
+  .pf-app .co-marketplace[data-feed=browse] .co-demo-notice { padding-block: 0; margin-bottom: 4px; }
+  .pf-app .co-marketplace[data-feed=browse] .co-search-discovery { margin-top: 8px; padding: 8px 12px 4px; }
+  .pf-app .co-marketplace[data-feed=browse] .co-feed-toolbar { margin: 8px 0; }
   .pf-app .pf-detail-layout { display: grid; grid-template-columns: minmax(0, 1fr); gap: 20px; }
   .pf-app .pf-detail-photo-col, .pf-app .pf-detail-main { display: contents; }
   .pf-app .pf-detail-layout > div > * { grid-column: 1/-1; min-width: 0; margin: 0; }

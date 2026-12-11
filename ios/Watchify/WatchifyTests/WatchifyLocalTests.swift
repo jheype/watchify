@@ -322,6 +322,15 @@ final class WatchifyLocalTests: XCTestCase {
                 """)
         }
         try await assertMobileLayout("Buy")
+        let firstBuyPriceVisible = try await js("""
+            (() => {
+                const price = document.querySelector('#co-feed .co-listing .co-asking strong')?.getBoundingClientRect();
+                const navigation = document.querySelector('.pf-mobile-nav')?.getBoundingClientRect();
+                return !!price && !!navigation && price.width > 0 && price.height > 0 &&
+                    price.top >= 0 && price.bottom <= navigation.top - 4;
+            })()
+            """)
+        XCTAssertTrue(firstBuyPriceVisible, "Buy must show the first watch's asking price above the navigation dock without scrolling")
         try await attachScreen("Watchify Buy")
         _ = try await js("document.querySelector('[data-offer-action=\"filter-brand\"][data-brand=\"Rolex\"]').click(); true")
         try await waitUntil("offline brand filtering") {

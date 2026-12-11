@@ -1,0 +1,99 @@
+/* Visual continuity is independent of app state. The incoming route remains live;
+   outgoing copies are inert, hidden from accessibility and never intercept input. */
+.commerce-motion-layer {
+  position: fixed;
+  inset: 0;
+  z-index: 30;
+  overflow: hidden;
+  isolation: isolate;
+  contain: layout style paint;
+  pointer-events: none;
+  user-select: none;
+  -webkit-user-select: none;
+}
+.commerce-motion-layer[data-commerce-snapshot=dialog] { z-index: 75; }
+.commerce-motion-layer,
+.commerce-motion-layer *,
+.commerce-motion-layer *::before,
+.commerce-motion-layer *::after {
+  pointer-events: none !important;
+  animation: none !important;
+  transition: none !important;
+}
+.commerce-motion-backdrop { position: absolute; inset: 0; background: #16202b70; }
+/* Short horizontal travel must not briefly grow the document's scroll width. */
+.pf-app [data-commerce-motion-host] { overflow-x: clip; }
+
+@media (prefers-reduced-motion: no-preference) {
+  :root {
+    --commerce-motion-ease: cubic-bezier(.22,.75,.18,1);
+    --commerce-motion-feedback: 220ms;
+  }
+
+  .pf-app .pf-btn,
+  .pf-app .pf-icon-button,
+  .pf-app .pf-mobile-nav a,
+  .pf-app .pf-tabs button,
+  .pf-app .co-tabs a,
+  .pf-app .an-tabs button,
+  .pf-app .pf-view-switch button,
+  .pf-app .co-brand-filters button,
+  .pf-app #co-market-mode button,
+  .pf-app .commerce-back,
+  .pf-app .commerce-shortcut,
+  .pf-app .commerce-account-links a,
+  .pf-app .co-listing-name,
+  .preview-gate .btn {
+    transition: background-color var(--commerce-motion-feedback) ease,
+      border-color var(--commerce-motion-feedback) ease,
+      color var(--commerce-motion-feedback) ease,
+      opacity 180ms ease,
+      transform var(--commerce-motion-feedback) var(--commerce-motion-ease);
+  }
+
+  html:not([data-input-method=keyboard]) .pf-app .pf-btn:active:not(:disabled),
+  html:not([data-input-method=keyboard]) .pf-app .pf-icon-button:active:not(:disabled),
+  html:not([data-input-method=keyboard]) .pf-app #co-market-mode button:active:not(:disabled),
+  html:not([data-input-method=keyboard]) .preview-gate .btn:active:not(:disabled) {
+    transform: scale(.987);
+  }
+
+  .pf-app .pf-mobile-nav a .icon,
+  .pf-app .commerce-back .icon {
+    transition: transform 260ms var(--commerce-motion-ease);
+  }
+  html:not([data-input-method=keyboard]) .pf-app .pf-mobile-nav a:active .icon {
+    transform: translateY(1px) scale(.96);
+  }
+  html:not([data-input-method=keyboard]) .pf-app .commerce-back:active .icon {
+    transform: translateX(-2px);
+  }
+
+  .pf-app .pf-switch input::after {
+    transition: transform 280ms var(--commerce-motion-ease), background-color 220ms ease;
+  }
+  .pf-app .pf-choice span,
+  .pf-app input,
+  .pf-app select,
+  .pf-app textarea {
+    transition: border-color 220ms ease, background-color 220ms ease, box-shadow 220ms ease;
+  }
+
+  #modal[open]::backdrop { animation: commerce-backdrop-in 280ms var(--commerce-motion-ease); }
+  .pf-app #toast { transition: opacity 240ms ease, transform 280ms var(--commerce-motion-ease); }
+}
+
+@keyframes commerce-backdrop-in {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+/* This also ends a CSS transition when the preference changes mid-gesture. */
+@media (prefers-reduced-motion: reduce) {
+  html { scroll-behavior: auto; }
+  *, *::before, *::after {
+    animation: none !important;
+    transition: none !important;
+    scroll-behavior: auto !important;
+  }
+}

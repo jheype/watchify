@@ -2,9 +2,9 @@ import SwiftUI
 
 enum WatchifyAppearance {
     static let paper = Color("WatchifyBackground")
-    static let ink = Color(red: 22 / 255, green: 32 / 255, blue: 43 / 255)
-    static let panel = Color(red: 244 / 255, green: 245 / 255, blue: 246 / 255)
-    static let muted = Color(red: 91 / 255, green: 101 / 255, blue: 114 / 255)
+    static let ink = Color(red: 51 / 255, green: 41 / 255, blue: 67 / 255)
+    static let panel = Color(red: 241 / 255, green: 234 / 255, blue: 248 / 255)
+    static let muted = Color(red: 105 / 255, green: 97 / 255, blue: 111 / 255)
     static let accent = Color("AccentColor")
 }
 

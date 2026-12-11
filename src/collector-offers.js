@@ -9,7 +9,7 @@
   const finish={polished:'Polished',unpolished:'Declared unpolished',unknown:'Polishing history unknown'};
   function create({esc,model,local,preview,assertActive,modal,closeModal,toast,rerender}) {
     const $=s=>document.querySelector(s);
-    const button=(label,action,attrs='',primary=false)=>`<button type="button" class="pf-btn ${primary?'pf-btn-primary':'pf-btn-outline'} pf-btn-small" data-offer-action="${action}" ${attrs}>${esc(label)}</button>`;
+    const button=(label,action,attrs='',primary=false)=>`<button type="button" class="pf-btn ${primary?'pf-btn-primary':'pf-btn-outline'} pf-btn-small" data-offer-action="${action}"${['bid','demo-reply'].includes(action)?' data-commerce-action="offer"':''} ${attrs}>${esc(label)}</button>`;
     const demo=local&&root.WatchifyDemoMarketplace?root.WatchifyDemoMarketplace.create({catalogue:model.catalogue()}):null;
     let marketMode=local?'demo':'live';
     const demoMode=()=>marketMode==='demo';
@@ -73,36 +73,72 @@
     const brands=[...new Set(model.catalogue().map(watch=>watch.brand))].sort((a,b)=>a.localeCompare(b));
     const brandButtons=()=>[['','All brands'],...brands.map(brand=>[brand,brand])].map(([value,label])=>
       `<button type="button" data-offer-action="filter-brand" data-brand="${esc(value)}" aria-pressed="${query.toLocaleLowerCase('en-GB')===value.toLocaleLowerCase('en-GB')}">${esc(label)}</button>`).join('');
+    function traits(w,showPolishing=false){
+      const setLabel=({full:'Full set',papers:'Papers only',watch:'Watch only'})[w.set];
+      return `<div class="co-traits" aria-label="Declared watch details"><span class="co-trait" data-trait="condition">${esc(w.condition)}</span>${setLabel?`<span class="co-trait" data-trait="set">${esc(setLabel)}</span>`:''}${showPolishing?`<span class="co-trait" data-trait="polishing">${esc(finish[w.polishing]||finish.unknown)}</span>`:''}</div>`;
+    }
+    function gallery(lot){
+      const w=lot.watch;
+      // Live listings keep exactly their supplied photograph. Reference galleries
+      // exist only in the separate, local demonstration store.
+      if(!demoMode()||!lot.demo||!demoId(lot.id))return `<img class="co-inspect-photo" src="${esc(w.photo)}" alt="${esc(w.brand+' '+w.model)}">`;
+      const photos=Array.isArray(w.photos)?w.photos:[];
+      const views=photos.length&&photos.length<=3&&photos.every(photo=>/^assets\/[a-z-]+\.jpg$/.test(photo.src))?photos:[{src:w.photo,label:'Front view'}];
+      if(views.length===1)return `<img class="co-inspect-photo" src="${esc(w.photo)}" alt="${esc(w.brand+' '+w.model+' — reference photograph')}"><p class="co-gallery-label">Reference photo · Demo</p>`;
+      return `<section class="co-gallery" aria-label="Reference photographs"><div id="co-reference-gallery" class="co-gallery-track" tabindex="0" role="group" aria-label="Reference photographs. Swipe or use left and right arrow keys.">${views.map((photo,index)=>`<figure class="co-gallery-slide" role="group" aria-roledescription="slide" aria-label="${index+1} of ${views.length}: ${esc(photo.label)}"><img class="co-inspect-photo" src="${esc(photo.src)}" alt="${esc(w.brand+' '+w.model+' — '+photo.label+' (reference photograph)')}" width="720" height="720"><figcaption class="co-gallery-caption">${esc(photo.label)}</figcaption></figure>`).join('')}</div><div class="co-gallery-footer"><span class="co-gallery-label">Reference photos · Demo</span><span class="co-gallery-count" aria-live="polite" aria-atomic="true">1 / ${views.length}</span></div><div class="co-gallery-pagination" role="group" aria-label="Choose a reference photograph">${views.map((photo,index)=>`<button type="button" data-gallery-index="${index}" aria-controls="co-reference-gallery" aria-label="Photo ${index+1} of ${views.length}: ${esc(photo.label)}"${index===0?' aria-current="true"':''}><span aria-hidden="true"></span></button>`).join('')}</div></section>`;
+    }
+    function bindGallery(){
+      const track=$('#co-reference-gallery');if(!track?.addEventListener)return;
+      const container=track.closest('.co-gallery'),slides=[...track.querySelectorAll('.co-gallery-slide')];
+      const buttons=[...container.querySelectorAll('[data-gallery-index]')],count=container.querySelector('.co-gallery-count');
+      let current=0;
+      const position=index=>slides[index].offsetLeft-slides[0].offsetLeft;
+      function select(index){
+        if(!Number.isInteger(index)||index<0||index>=slides.length)return;
+        track.scrollTo({left:position(index),behavior:root.matchMedia?.('(prefers-reduced-motion: reduce)').matches?'auto':'smooth'});
+      }
+      function sync(){
+        const nearest=slides.reduce((best,_,index)=>Math.abs(position(index)-track.scrollLeft)<Math.abs(position(best)-track.scrollLeft)?index:best,0);
+        if(nearest===current)return;current=nearest;
+        buttons.forEach((button,index)=>index===current?button.setAttribute('aria-current','true'):button.removeAttribute('aria-current'));
+        count.textContent=(current+1)+' / '+slides.length;
+      }
+      buttons.forEach(button=>button.addEventListener('click',()=>select(Number(button.dataset.galleryIndex))));
+      track.addEventListener('scroll',sync,{passive:true});
+      track.addEventListener('keydown',event=>{
+        const index=event.key==='ArrowRight'?Math.min(current+1,slides.length-1):event.key==='ArrowLeft'?Math.max(current-1,0):event.key==='Home'?0:event.key==='End'?slides.length-1:null;
+        if(index===null)return;event.preventDefault();select(index);
+      });
+    }
     function page(tab) {
-      const description=demoMode()?({browse:'Explore demo watches, offline.',mine:'Your collection stays private.',sent:'Your simulated offers, in this session.'})[tab]:({browse:'Watches offered by collectors.',mine:'Your published watches and incoming offers.',sent:'Keep track of your offers.'})[tab];
+      const description=demoMode()?({browse:'Find your next watch.',mine:'Your collection stays private.',sent:'Your simulated offers, in this session.'})[tab]:({browse:'Find your next watch.',mine:'Your published watches and incoming offers.',sent:'Keep track of your offers.'})[tab];
       const modes=local?`<div id="co-market-mode" role="group" aria-label="Marketplace mode">${[['demo','Demo'],['live','Live']].map(([mode,label])=>`<button type="button" id="co-market-mode-${mode}" data-offer-action="market-mode" data-mode="${mode}" aria-pressed="${marketMode===mode}">${label}</button>`).join('')}</div>`:'';
       const notice=local?`<div class="co-demo-notice" data-market-mode="${marketMode}"><span><strong>${demoMode()?'Demonstration':'Live marketplace'}</strong> · ${demoMode()?'Sample listings. Offers stay in this session.':'Connected listings and real offers.'}</span>${demoMode()?button('Reset demo','reset-demo','id="co-reset-demo"'):''}</div>`:'';
-      return `<div class="co-marketplace" data-feed="${esc(tab)}" data-market-mode="${marketMode}"><div class="pf-page-heading co-market-heading"><div><h1>Buy</h1><p>${description}</p></div>${modes}</div>${notice}
+      return `<div class="co-marketplace" data-feed="${esc(tab)}" data-market-mode="${marketMode}"><div class="pf-page-heading co-market-heading"><div><p class="co-market-eyebrow">The collector marketplace</p><h1>Buy</h1><p>${description}</p></div>${modes}</div>${notice}
         <nav class="co-tabs" aria-label="Buying and selling">${tabs.map(([key,label])=>`<a href="#buy/${key}" ${tab===key?'aria-current="page"':''}>${label}</a>`).join('')}</nav>
-        ${tab==='browse'?`<form id="co-filter" class="co-filter"><label class="co-find"><span class="sr-only">Search listings</span><input name="query" type="search" maxlength="100" placeholder="Brand, model or reference" value="${esc(query)}"></label>
+        ${tab==='browse'?`<div class="co-search-discovery"><form id="co-filter" class="co-filter"><label class="co-find"><span class="sr-only">Search listings</span><input name="query" type="search" maxlength="100" placeholder="Brand, model or reference" value="${esc(query)}"></label>
           <button type="submit" class="pf-btn pf-btn-outline pf-btn-small">Search</button>
           <details class="co-price-filter" ${ceiling?'open':''}><summary>${ceiling?'Up to '+esc(pounds(Math.round(Number(ceiling)*100))):'Price filter'}</summary><label>Maximum price · GBP<input name="ceiling" type="number" inputmode="decimal" step="0.01" min="0.01" max="10000000" placeholder="Any price" value="${esc(ceiling)}"></label></details></form>
-          <div class="co-brand-filters" id="co-brand-filters" role="group" aria-label="Search listings by brand">${brandButtons()}</div>`:''}
+          <div class="co-brand-filters" id="co-brand-filters" role="group" aria-label="Search listings by brand">${brandButtons()}</div></div>`:''}
         <div id="co-feed" data-feed="${esc(tab)}" data-market-mode="${marketMode}" aria-live="polite"></div></div>`;
     }
     function offerRow(lot,b){
       const args=`data-listing="${esc(lot.id)}" data-offer="${esc(b.id)}"`;
-      if(lot.demo)return `<div class="co-offer co-demo-result" data-demo="true"><div><strong>${esc(pounds(b.amount))}</strong> · Your simulated offer<small>${b.status==='pending'?'Demo · Awaiting simulated reply':'Demo · '+esc(labels[b.status])}</small><p>${b.status==='accepted'?'Simulated acceptance. No watch is reserved for purchase.':b.status==='declined'?'Simulated decline. You can try another demo offer.':'This offer stays in this session; no seller is contacted.'}</p></div>${b.status==='pending'?button('Simulate reply','demo-reply',args,true)+button('Withdraw demo offer','withdrawBid',args):''}</div>`;
-      return `<div class="co-offer"><div><strong>${esc(pounds(b.amount))}</strong> · ${esc(b.label)}<small>${esc(labels[b.status])}</small>
+      if(lot.demo)return `<div class="co-offer co-demo-result" data-demo="true" data-offer-status="${esc(b.status)}"><div><strong>${esc(pounds(b.amount))}</strong> · Your simulated offer<small>${b.status==='pending'?'Demo · Awaiting simulated reply':'Demo · '+esc(labels[b.status])}</small><p>${b.status==='accepted'?'Simulated acceptance. No watch is reserved for purchase.':b.status==='declined'?'Simulated decline. You can try another demo offer.':'This offer stays in this session; no seller is contacted.'}</p></div>${b.status==='pending'?button('Simulate reply','demo-reply',args,true)+button('Withdraw demo offer','withdrawBid',args):''}</div>`;
+      return `<div class="co-offer" data-offer-status="${esc(b.status)}"><div><strong>${esc(pounds(b.amount))}</strong> · ${esc(b.label)}<small>${esc(labels[b.status])}</small>
         ${b.contact?`<p>Arrange collection or delivery with <strong>${esc(b.contact)}</strong>.</p>`:''}</div>
         ${b.status==='pending'?(lot.owned?button('Review offer','review',args,true):button('Withdraw offer','withdrawBid',args)):''}</div>`;
     }
     function card(lot){
       const w=lot.watch;
-      const setLabel=({full:'Full set',papers:'Papers only',watch:'Watch only'})[w.set];
       const canBid=!lot.offers.length||(lot.demo&&!lot.offers.some(offer=>['pending','accepted'].includes(offer.status)));
       return `<article class="pf-panel co-listing" data-listing-status="${esc(lot.status)}"${lot.demo?' data-demo="true"':''}><div class="co-identity">
         <button type="button" class="co-open-photo" data-offer-action="inspect" data-listing="${esc(lot.id)}" aria-label="View ${esc(w.brand+' '+w.model)}">
-          <img src="${esc(w.photo)}" alt="" width="360" height="345"><span class="box-year">${esc(w.year)}</span></button>
+          <img src="${esc(w.photo)}" alt="" width="360" height="345"><span class="box-year">${esc(w.year)}</span>${demoMode()&&lot.demo&&w.photos?.length>1?`<span class="co-photo-count">${w.photos.length} photos</span>`:''}</button>
         <div class="co-ident-text"><p class="pf-micro">${esc(w.brand)}</p><h2><button class="co-listing-name" type="button" data-offer-action="inspect" data-listing="${esc(lot.id)}">${esc(w.model)}</button></h2>
           <p>${esc(w.reference)}</p><span class="co-asking"><strong>${esc(pounds(lot.asking))}</strong> asking</span></div></div>
-        <p class="co-listing-facts">${esc(w.condition)} · ${esc(setLabel)}</p>
-        <p class="co-status">${lot.demo?'<span class="co-demo-label">Demo listing</span> · ':''}${esc(labels[lot.status])}${lot.owned?' · '+esc(audiences[lot.audience]):''}</p>
+        ${traits(w)}
+        <p class="co-status" data-status="${esc(lot.status)}">${lot.demo?'<span class="co-demo-label">Demo listing</span> ':''}<span class="co-status-label">${esc(labels[lot.status])}</span>${lot.owned?' · '+esc(audiences[lot.audience]):''}</p>
         ${lot.offers.map(b=>offerRow(lot,b)).join('')}
         ${lot.status==='open'?(lot.owned?button('Withdraw listing','withdrawListing',`data-listing="${esc(lot.id)}"`):
           canBid?button(lot.demo?'Simulate offer':'Make an offer','bid',`data-listing="${esc(lot.id)}"`,true):''):''}</article>`;
@@ -152,9 +188,9 @@
       '<label>Visible wear<select name="visibleWear" required><option value="">Choose visible wear</option><option value="none">No visible marks</option><option value="minor">Minor marks</option><option value="visible">Noticeable wear</option></select></label>'+
       '<label class="co-confirm"><input type="checkbox" name="confirmed" required> I confirm the photograph, condition and polishing declaration.</label>';
     const amountField=(label,value='')=>`<label>${label} · GBP<input name="amount" type="number" min="0.01" max="10000000" step="0.01" inputmode="decimal" required value="${esc(value)}"></label>`;
-    function form(title,intro,fields,submit,operation){
+    function form(title,intro,fields,submit,operation,{commerceAction}={}){
       modal(title,`<form id="co-action-form" class="pf-modal-form" data-market-mode="${marketMode}"><p>${intro}</p>${fields}<p class="pf-form-error" id="co-error" role="alert"></p>
-        <button type="submit" class="pf-btn pf-btn-primary">${esc(submit)}</button></form>`);
+        <button type="submit" class="pf-btn pf-btn-primary"${commerceAction==='offer'?' data-commerce-action="offer"':''}>${esc(submit)}</button></form>`);
       ownerForm={element:$('#co-action-form'),operation,mode:marketMode,sending:false};
     }
     document.addEventListener('click',async event=>{
@@ -194,25 +230,24 @@
         if(action==='inspect'){
           const w=lot.watch;
           const canBid=!lot.offers.length||(lot.demo&&!lot.offers.some(b=>['pending','accepted'].includes(b.status)));
-          modal(w.brand+' '+w.model,`<div class="co-inspection"${lot.demo?' data-demo="true"':''}>${lot.demo?'<p class="co-demo-label">Demonstration · Reference photo and sample listing</p>':''}<img class="co-inspect-photo" src="${esc(w.photo)}" alt="${esc(w.brand+' '+w.model)}"><div class="co-inspect-summary"><p class="co-inspect-reference">${esc(w.reference)} · ${esc(w.year)}</p><p class="co-inspect-price"><span>${lot.demo?'Demo asking price':'Asking price'}</span><strong>${esc(pounds(lot.asking))}</strong></p><span class="co-status">${lot.demo?'Demo · ':''}${esc(labels[lot.status])}</span></div><dl class="pf-dl">${[
+          modal(w.brand+' '+w.model,`<div class="co-inspection"${lot.demo?' data-demo="true"':''}>${lot.demo?'<p class="co-demo-label">Demonstration · Sample listing</p>':''}${gallery(lot)}<div class="co-inspect-summary"><p class="co-inspect-reference">${esc(w.reference)} · ${esc(w.year)}</p><p class="co-inspect-price"><span>${lot.demo?'Demo asking price':'Asking price'}</span><strong>${esc(pounds(lot.asking))}</strong></p><span class="co-status" data-status="${esc(lot.status)}">${lot.demo?'Demo · ':''}<span class="co-status-label">${esc(labels[lot.status])}</span></span>${traits(w,true)}</div>${!lot.owned&&canBid&&lot.status==='open'?button(lot.demo?'Simulate offer':'Make an offer','bid',`data-listing="${esc(lot.id)}"`,true):''}<dl class="pf-dl">${[
             ['Reference',w.reference],['Year',w.year],['Condition',w.condition],
             ['Set',({full:'Full set',papers:'Papers only',watch:'Watch only'})[w.set]],['Polishing',finish[w.polishing]],
             ['Wear history',({unworn:'Never worn',worn:'Previously worn',unknown:'Unknown'})[w.wearHistory]||'Unknown'],['Visible wear',w.visibleWear||'Unknown']
           ].map(([label,value])=>`<div><dt>${esc(label)}</dt><dd>${esc(value)}</dd></div>`).join('')}</dl>
-            ${lot.offers.map(b=>offerRow(lot,b)).join('')}
-            ${!lot.owned&&canBid&&lot.status==='open'?button(lot.demo?'Simulate offer':'Make an offer','bid',`data-listing="${esc(lot.id)}"`,true):''}</div>`);
-          return;
+            ${lot.offers.map(b=>offerRow(lot,b)).join('')}</div>`);
+          bindGallery();return;
         }
         if(action==='bid'){
           if(lot.demo){
             form('Simulate an offer',`<strong>Demonstration.</strong> ${esc(lot.watch.brand+' '+lot.watch.model)} · Demo asking ${esc(pounds(lot.asking))}. This stays in the current session and does not contact a seller.`,amountField('Your demo offer',lot.asking/100),'Save demo offer',async (v,mode)=>{
               await marketRequest('bid',{listing:lot.id,amount:v.amount},mode);return ['buy/sent','Demo offer saved for this session.'];
-            });return;
+            },{commerceAction:'offer'});return;
           }
           const id=crypto.randomUUID();
           form('Make an offer',`${esc(lot.watch.brand+' '+lot.watch.model)} · Asking ${esc(pounds(lot.asking))}.`,amountField('Your offer',lot.asking/100)+contactField,'Send offer',async (v,mode)=>{
             await marketRequest('bid',{listing:lot.id,id,amount:v.amount,contact:v.contact},mode);return ['buy/sent','Your offer was sent.'];
-          });return;
+          },{commerceAction:'offer'});return;
         }
         const args={listing:lot.id,...offer&&{offer:offer.id}};
         if(action==='demo-reply'&&lot.demo&&offer&&demoMode()){

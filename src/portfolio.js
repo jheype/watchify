@@ -238,7 +238,7 @@
           <span class="pf-piece-photo"><img src="${esc(photoURL(entry.image || watch.image))}" alt=""
             width="300" height="310" loading="${index < 2 ? 'eager' : 'lazy'}"><span class="box-year">${esc(entry.year)}</span></span>
           <span class="pf-piece-name"><small>${esc(watch.brand)}</small><strong>${esc(watch.model)}</strong>
-            <span>${esc(watch.reference)}</span><span class="commerce-piece-facts">${esc(entry.condition)} · ${esc(setLabel(entry.set))}</span></span>
+            <span>${esc(watch.reference)}</span><span class="commerce-piece-facts"><span class="commerce-condition" data-condition="${esc(entry.condition)}">${esc(entry.condition)}</span><span class="commerce-set" data-set="${esc(entry.set)}">${esc(setLabel(entry.set))}</span></span></span>
           <span class="pf-piece-price"><strong>${esc(money(watch.valueGBP))}</strong>${change(move)}</span>
         </a></li>`).join('');
       return `<div class="pf-collector dial-home commerce-collection">
@@ -247,7 +247,7 @@
           <a href="#add" class="pf-icon-button" aria-label="Add a watch to your collection">${icon('plus')}</a></div>
         <section class="dial-cover commerce-collection-summary" aria-label="Collection value">
           <div class="dial-cover-body">
-            <p class="dial-value-label">Estimated collection value</p>
+            <div class="commerce-value-heading"><p class="dial-value-label">Estimated collection value</p><span class="commerce-piece-count" aria-label="${entries.length} watches">${icon('watch')} ${entries.length}</span></div>
             <div class="pf-ledger-value">${esc(money(summary.valueGBP))}</div>
             ${entries.length ? `<button class="dial-return" data-pf-action="show-history" type="button" aria-label="View value history, ${esc(signedAmount)} over ${periodLabel(ui.period)}">
               ${change(summary.changePercent)} <span>${esc(signedAmount)} · ${periodLabel(ui.period)}</span>${icon('chevron','small')}</button>` : ''}

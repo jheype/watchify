@@ -16,6 +16,14 @@
     ['cartier-tank', 3050, 'papers', 'Excellent', 'unknown', 'worn', 'minor'],
     ['royal-oak', 29500, 'full', 'Very good', 'polished', 'worn', 'visible']
   ].map(seed => Object.freeze(seed)));
+  // These are catalogue reference views, never evidence of the sample listing's
+  // condition or included documents. Only known model/reference pairs get angles.
+  const REFERENCE_VIEWS = Object.freeze({
+    submariner: { reference: '126610LN', views: [['submariner-dial', 'Dial close-up'], ['submariner-detail', 'Case detail']] },
+    santos: { reference: 'WSSA0010', views: [['santos-dial', 'Dial close-up'], ['santos-back', 'Case back and bracelet']] },
+    speedmaster: { reference: '310.30.42.50.01.002', views: [['speedmaster-angle', 'Front angle'], ['speedmaster-side', 'Crown and pushers']] },
+    'gmt-pepsi': { reference: '126710BLRO', views: [['gmt-dial', 'Dial close-up'], ['gmt-side', 'Side profile']] }
+  });
   const clone = value => JSON.parse(JSON.stringify(value));
   const fail = message => { throw new Error(message); };
   const isDemoId = value => typeof value === 'string' && value.startsWith('demo-');
@@ -25,12 +33,17 @@
     const listings = SEEDS.map(([catalogueId, askingGBP, set, condition, polishing, wearHistory, visibleWear]) => {
       const watch = catalogue.find(item => item.id === catalogueId);
       if (!watch || !/^assets\/[a-z-]+\.webp$/.test(watch.image)) fail('The bundled demo catalogue is unavailable.');
+      const reference = REFERENCE_VIEWS[catalogueId];
+      const photos = [{ src: watch.image.replace(/\.webp$/, '.jpg'), label: 'Front view' }];
+      if (reference?.reference === watch.reference) {
+        photos.push(...reference.views.map(([name, label]) => ({ src: 'assets/' + name + '.jpg', label })));
+      }
       return {
         id: 'demo-' + catalogueId, demo: true, owned: false, audience: 'collectors',
         asking: askingGBP * 100, status: 'open', offers: [],
         watch: {
           brand: watch.brand, model: watch.model, reference: watch.reference,
-          year: watch.year, photo: watch.image.replace(/\.webp$/, '.jpg'),
+          year: watch.year, photo: photos[0].src, photos,
           set, condition, polishing, wearHistory, visibleWear
         }
       };

@@ -329,9 +329,37 @@ final class WatchifyLocalTests: XCTestCase {
         }
         _ = try await js("document.querySelector('#co-feed .co-open-photo').click(); true")
         try await waitUntil("demo listing details") {
-            try await js("!!document.querySelector('#modal[open] .co-inspection') && document.querySelector('#modal .co-inspect-photo').complete")
+            try await js("""
+                (() => {
+                    const photos = [...document.querySelectorAll('#modal[open] .co-gallery-slide .co-inspect-photo')];
+                    return !!document.querySelector('#modal[open] #co-reference-gallery') &&
+                        photos.length === 3 && photos.every(img => img.complete && img.naturalWidth > 0);
+                })()
+                """)
         }
         try await attachScreen("Watchify Demo listing")
+        _ = try await js("document.querySelector('#modal .co-gallery-pagination button[data-gallery-index=\"1\"]').click(); true")
+        try await waitUntil("offline gallery second photograph") {
+            try await js("""
+                (() => {
+                    const gallery = document.querySelector('#co-reference-gallery');
+                    const slides = gallery?.querySelectorAll('.co-gallery-slide');
+                    const selected = document.querySelector('#modal .co-gallery-pagination button[data-gallery-index="1"]');
+                    return slides?.length === 3 && selected?.getAttribute('aria-current') === 'true' &&
+                        document.querySelector('#modal .co-gallery-count')?.textContent.trim() === '2 / 3' &&
+                        Math.abs(gallery.scrollLeft - (slides[1].offsetLeft - slides[0].offsetLeft)) < 2;
+                })()
+                """)
+        }
+        try await attachScreen("Watchify Demo gallery")
+        _ = try await js("document.querySelector('#modal .co-gallery-pagination button[data-gallery-index=\"0\"]').click(); true")
+        try await waitUntil("offline gallery first photograph restored") {
+            try await js("""
+                document.querySelector('#modal .co-gallery-pagination button[data-gallery-index="0"]')?.getAttribute('aria-current') === 'true' &&
+                document.querySelector('#modal .co-gallery-count')?.textContent.trim() === '1 / 3' &&
+                Math.abs(document.querySelector('#co-reference-gallery').scrollLeft) < 2
+                """)
+        }
         _ = try await js("document.querySelector('#modal [data-offer-action=\"bid\"]').click(); true")
         try await waitUntil("demo offer form") {
             try await js("!!document.querySelector('#co-action-form[data-market-mode=\"demo\"]')")
@@ -346,7 +374,7 @@ final class WatchifyLocalTests: XCTestCase {
         }
         try await attachScreen("Watchify Demo offer")
         let stayedOffline = try await js("window.watchifyDemoRequests === 0")
-        XCTAssertTrue(stayedOffline, "Browsing, filtering, inspecting and simulating offers must work without the Mac or network")
+        XCTAssertTrue(stayedOffline, "Browsing, filtering, changing reference photos and simulating offers must work without the Mac or network")
         _ = try await js("window.restoreWatchifyTransports(); true")
         if ProcessInfo.processInfo.environment["WATCHIFY_REQUIRE_TEST_SERVER"] == "1" {
             _ = try await js("document.querySelector('#co-market-mode [data-mode=\"live\"]').click(); true")

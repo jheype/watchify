@@ -27,14 +27,35 @@ test('eight offline demo listings use bundled reference photos without creating 
     assert.ok(demoAPI.isDemoId(lot.id));
     assert.match(lot.watch.photo, /^assets\/[a-z-]+\.jpg$/);
     assert.ok(fs.existsSync(path.join(__dirname, '../ios/Watchify/Local/Photos', path.basename(lot.watch.photo))));
+    assert.equal(lot.watch.photos[0].src, lot.watch.photo);
+    assert.ok(lot.watch.photos.length >= 1 && lot.watch.photos.length <= 3);
+    for (const photo of lot.watch.photos) {
+      assert.match(photo.src, /^assets\/[a-z-]+\.jpg$/);
+      assert.ok(fs.existsSync(path.join(__dirname, '../ios/Watchify/Local/Photos', path.basename(photo.src))));
+      assert.ok(photo.label);
+      assert.doesNotMatch(photo.src, /papers|box/);
+    }
     assert.ok(Number.isSafeInteger(lot.asking) && lot.asking > 0);
     assert.ok(lot.watch.reference && lot.watch.year && lot.watch.condition && lot.watch.set && lot.watch.polishing);
     assert.equal(lot.seller, undefined);
   }
   response.items[0].watch.model = 'Mutated caller copy';
+  response.items[0].watch.photos[0].src = 'https://unrelated.example/photo.jpg';
   assert.notEqual(store.request('browse').items[0].watch.model, 'Mutated caller copy');
+  assert.notEqual(store.request('browse').items[0].watch.photos[0].src, 'https://unrelated.example/photo.jpg');
   assert.deepEqual(store.request('mine').items, []);
   assert.equal(JSON.stringify(fixture.state), before);
+});
+
+test('demo reference angles require the matching catalogue reference', () => {
+  const catalogue = model().model.catalogue().map(watch => ({ ...watch }));
+  catalogue.find(watch => watch.id === 'submariner').reference = '124060';
+  const store = demoAPI.create({ catalogue });
+  const lots = store.request('browse').items;
+  assert.equal(lots.find(lot => lot.id === 'demo-submariner').watch.photos.length, 1);
+  for (const id of ['santos', 'speedmaster', 'gmt-pepsi']) {
+    assert.equal(lots.find(lot => lot.id === 'demo-' + id).watch.photos.length, 3);
+  }
 });
 
 test('demo brand, reference and maximum-price filters use the same listing data', () => {
@@ -152,7 +173,10 @@ test('local Buy browses, filters, inspects and simulates offers with zero servic
   await h.filter({ query: 'Rolex', ceiling: '11000' });
   assert.equal((h.feed().match(/class="pf-panel co-listing"/g) || []).length, 1);
   await h.click('inspect', { listing: 'demo-submariner' });
-  assert.match(h.modal(), /Reference photo and sample listing/);
+  assert.match(h.modal(), /Reference photos · Demo/);
+  assert.equal((h.modal().match(/class="co-inspect-photo"/g) || []).length, 3);
+  assert.match(h.modal(), /aria-label="Photo 2 of 3: Dial close-up"/);
+  assert.match(h.modal(), /data-trait="polishing">Declared unpolished/);
   assert.match(h.modal(), /Demo asking price/);
   await h.click('bid', { listing: 'demo-submariner' });
   assert.match(h.modal(), /Simulat|Demonstration/);
@@ -264,6 +288,25 @@ test('hosted accounts keep the live connector and a missing local demo fails wit
   await missing.enter();
   assert.match(missing.feed(), /bundled demo marketplace is unavailable/);
   assert.deepEqual(missing.calls, { service: [], preview: [], fetch: [] });
+});
+
+test('Live inspection uses only the seller photograph even if extra photo fields are returned', async () => {
+  const lot = {
+    id: 'real-lot', asking: 900000, status: 'open', owned: false, audience: 'collectors', offers: [],
+    watch: { brand: 'Rolex', model: 'Seller watch', reference: '126610LN', year: 2023, set: 'papers',
+      condition: 'Good', polishing: 'polished', wearHistory: 'worn', visibleWear: 'visible',
+      photo: 'data:image/jpeg;base64,YQ==', photos: [{ src: 'assets/santos-dial.jpg', label: 'Unrelated reference' }] }
+  };
+  const h = harness({ local: false, service: async () => ({ items: [lot], next: null }) });
+  await h.enter();
+  assert.match(h.feed(), /data-trait="condition">Good/);
+  assert.match(h.feed(), /data-trait="set">Papers only/);
+  assert.doesNotMatch(h.feed(), /Full set|Verified|Authenticated/);
+  await h.click('inspect', { listing: lot.id });
+  assert.equal((h.modal().match(/class="co-inspect-photo"/g) || []).length, 1);
+  assert.match(h.modal(), /src="data:image\/jpeg;base64,YQ=="/);
+  assert.doesNotMatch(h.modal(), /co-gallery|santos-dial|Reference photos|Demo/);
+  assert.match(h.modal(), /data-trait="polishing">Polished/);
 });
 
 test('the explicit photo-assessment action remains a real service request while Buy is in Demo', async () => {
